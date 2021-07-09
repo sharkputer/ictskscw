@@ -1,0 +1,604 @@
+﻿using IctSkCommon;
+using IctSkCommon.Utils;
+using log4net;
+using MySql.Data.MySqlClient;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SCWSvr.LPR;
+using SCWSvr.Web;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace SCWSvr.Model
+{
+    public class SiteInfo : Notifier
+    {
+        public const int MAX_LPR_TIMEOUT = 9000;
+
+        private static readonly ILog log = LogManager.GetLogger(typeof(SiteInfo));
+
+        #region [ Field ]
+        public String SiteID { set; get; }
+        public String SiteName { set; get; }
+        public int ServerId { set; get; }
+        public String SiteDesc { set; get; }
+        public String IconSource { set; get; }
+
+        // Ext
+        public String SigugunCode { set; get; }
+        public String DongCode { set; get; }
+        public String Title { set; get; }
+
+        // Current Signal
+        private SignalColor _SigColor;
+        public SignalColor SigColor
+        {
+            set { _SigColor = value; OnPropertyChanged("SigColor"); }
+            get { return _SigColor; }
+        }
+
+        // Operating Msg
+        private String _OperMsg;
+        public String OperMsg
+        {
+            set { _OperMsg = value; OnPropertyChanged("OperMsg"); }
+            get { return _OperMsg; }
+        }
+
+        // Device List
+        public ObservableCollection<DeviceInfo> DeviceList { set; get; }
+
+        // Recv Signal Time
+        private DateTime _RecvSignalTime;
+
+        // Detect 
+        public int DetectProcNum { set; get; }
+        public int DetectProcInterval { set; get; }
+        public int DetectInitSleep { set; get; }
+        public int _LaneCount;
+        public int LaneCount
+        {
+            set { _LaneCount = value; OnPropertyChanged("LaneCount"); OnLaneCount(value); }
+            get { return _LaneCount; }
+        }
+
+        // FileName
+        private String TempDir = "";
+        private String ResultDir = "";
+        private String CamOrgName = "";
+
+        // Detect Car info
+        Dictionary<int, DetectInfo> DetectDic = new Dictionary<int, DetectInfo>();
+
+        #endregion
+
+        #region [ Event Handler ]
+        public void OnLaneCount(int nCount)
+        {
+            // 차선별 검지 정보 초기화
+            DetectDic.Clear();
+
+            for(int i = 1; i <= nCount; i++)
+            {
+                DetectDic.Add(i, new DetectInfo());
+            }
+        }
+        #endregion
+
+        public SiteInfo()
+        {
+            SiteName = "";
+            ServerId = 0;
+            SiteDesc = "";
+
+            Title = "";
+            OperMsg = "준비중입니다.";
+
+            // 장치 리스트
+            DeviceList = new ObservableCollection<DeviceInfo>();
+
+            _RecvSignalTime = DateTime.Now;
+
+            TempDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Temp\{SiteID}\";
+            ResultDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Result\{SiteID}\";
+
+            Directory.CreateDirectory(TempDir);
+            Directory.CreateDirectory(ResultDir);
+
+            SigColor = SignalColor.Signal_Red;
+
+            LoadSiteExtInfo();
+        }
+
+        public SiteInfo(String siteID)
+            : this()
+        {
+            SiteID = siteID;
+        }
+
+        public void LoadSiteExtInfo()
+        {
+
+            // 단속 횟수
+            DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, 2, GlobalVariable.GetINIFilename());
+            log.Info($" [{SiteID}] DetectProcNum = {DetectProcNum}");
+
+            // 단속 간격 (초 단위)
+            DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, 10, GlobalVariable.GetINIFilename());
+            log.Info($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
+
+            // 단속 시작시 대기 시간 (ms 단위)
+            DetectInitSleep = INIFileManager.GetIniInt("DetectInitSleep", SiteID, 7000, GlobalVariable.GetINIFilename());
+            log.Info($" [{SiteID}] DetectInitSleep = {DetectInitSleep}");
+        }
+
+        public DeviceInfo FindDevByIP(String ip)
+        {
+            if (DeviceList == null)
+                return null;
+
+            return DeviceList.FirstOrDefault(x => x.IP == ip);
+        }
+
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - Json 데이터 전달 
+        //==============================================================================
+        public async Task<String> SendJsonData(String uri, String jsonData)
+        {
+            String ret = "";
+
+            try
+            {
+                using (MyWebClient client = new MyWebClient())
+                {
+                    client.Headers[HttpRequestHeader.ContentType] = "application/json; charset=utf-8";
+                    client.TimeOut = 3000;
+
+                    ret = await client.UploadStringTaskAsync(new Uri(uri), jsonData);
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error($"[SendJsonData] uri={uri} => {ex.Message}");
+                return "";
+            }
+
+
+            return ret;
+        }
+
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - 신호 변경시 호출 함수
+        //==============================================================================
+        public async void DoDetect(SignalColor color)
+        {
+            if (SigColor == color) // 같은 신호 무시
+                return;
+
+            OperMsg = $"=> 신호가 변경되었습니다. - {SigColor} => {color} !!";
+            log.Debug(OperMsg);
+
+            SigColor = color;
+
+            if (color == SignalColor.Signal_Green)
+                _RecvSignalTime = DateTime.Now;
+
+            DateTime dt1 = DateTime.Now;
+
+            for (int DetectCount = 0; DetectCount <= DetectProcNum; DetectCount++)
+            {
+                if (SigColor == SignalColor.Signal_Red)
+                    return;
+
+                if (DetectCount == 0)
+                {
+                    log.Debug($"초기 기다림 설정에 의해서 { DetectInitSleep / 1000}초 대기 합니다.");
+                    DetectInfoReset();
+                    Thread.Sleep(DetectInitSleep);
+                }
+                else if (DetectCount == 1)
+                {
+                    dt1 = DateTime.Now;
+                    await DetectFunc(DetectCount);
+                }
+                else
+                {
+                    TimeSpan ts = DateTime.Now - dt1;
+                    dt1 = DateTime.Now;
+
+                    if (ts.Milliseconds < (DetectProcInterval * 1000))
+                    {
+                        Thread.Sleep((DetectProcInterval * 1000) - ts.Milliseconds);
+                    }
+
+                    await DetectFunc(DetectCount);
+                }
+            }
+
+        }
+
+
+        private DeviceInfo GetDetectCamInfo()
+        {
+            try
+            {
+                // 검지 카메라 찾기
+                DeviceInfo camInfo = DeviceList.FirstOrDefault(x => x.DevType == "002" && x.EnfTypeCD == "003");
+
+                return camInfo;
+            }
+            catch(Exception ex)
+            {
+                log.Error($"Find Detect Camera => {ex.Message}");
+                return null;
+            }
+        }
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - 카메라에서 사진 이미지 얻기
+        //==============================================================================
+        #region [ Get Capture Image ]
+        public async Task<bool> GetCaptureImage()
+        {
+            bool bRet = false;
+
+            // 검지 카메라 찾기
+            DeviceInfo camInfo = GetDetectCamInfo();
+
+            if (camInfo == null)
+                return false;
+
+            // Default
+            String strUri = $"http://{camInfo.IP}/capture/ch1.jpg";
+
+            if (camInfo.Maker == "008" || camInfo.Maker == "009")
+                strUri = $"http://{camInfo.IP}/snapshot/1/snapshot.jpg";
+
+            CamOrgName = TempDir + DateTime.Now.ToString("yyyy_MM_dd_HH_mm_ss") + ".jpg";
+
+            try
+            {
+                using (MyWebClient client = new MyWebClient())
+                {
+                    client.Credentials = new NetworkCredential(camInfo.UserID, camInfo.UserPwd);
+                    client.Headers[HttpRequestHeader.ContentType] = "image/jpeg";
+                    client.TimeOut = 3000;
+
+                    //Byte[] data = await client.DownloadDataTaskAsync(strUri);
+                    //File.WriteAllBytes(CamOrgName, data);
+                    await client.DownloadFileTaskAsync(strUri, CamOrgName);
+
+                    bRet = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error($" Exception => uri={strUri} => {ex.Message}");
+                return false;
+            }
+
+
+            return bRet;
+        }
+        #endregion
+
+
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - AI에 차량 검지 요청 후 정지차선 위반 차량 확인
+        //==============================================================================
+        #region [ Get DetectCar (AI) ]
+        public async Task<int> GetCarInfoToAI(String strImage)
+        {
+            int nRet = 0;
+
+            try
+            {
+                using (Image img = Image.FromFile(strImage))
+                {
+                    if (img == null || img.Width == 0 || img.Height == 0)
+                        return -1;
+
+                    DeviceInfo CamDev = GetDetectCamInfo();
+
+                    if (CamDev == null)
+                        return -1;
+
+                    AreaInfo stopLine = CamDev.AreaList.FirstOrDefault(x => x.ZoneID == ZoneInfo.StopLine);
+
+                    if (stopLine == null)
+                        return -1;
+
+                    Squad s = stopLine.ToSquad();
+
+                    Pair<double, double> factor = new Pair<double, double>(
+                        (double)img.Width / (double)stopLine.Width,
+                        (double)img.Height / (double)stopLine.Height);
+
+                    s = s * factor;
+
+                    //==============================================================================
+                    // 직선의 방정식 구하기
+                    //==============================================================================
+                    double A = Convert.ToDouble(s.LT.Y);
+                    bool IsParallel = false;
+                    double B = 0.0;
+
+                    if (s.LT.Y != s.RT.Y)
+                    {
+                        A = Convert.ToDouble(s.LT.Y - s.RT.Y) / Convert.ToDouble(s.LT.X - s.RT.X);
+                        B = s.LT.Y - (A * (double)s.LT.X);
+                    }
+                    else
+                        IsParallel = true;
+
+                    
+                    List <DetectInfo> AIDetectList = new List<DetectInfo>();
+
+                    //==============================================================================
+                    // Req AI 
+                    //==============================================================================
+                    JObject sendAI = new JObject();
+                    JArray enfAreas = new JArray();
+                    
+                    foreach(AreaInfo area in CamDev.AreaList)
+                    {
+                        JObject obj = new JObject();
+                        obj["enf_area_id"] = area.LaneID.ToString();
+
+                        //obj["xy1"] = "{" + area.Pt1.X + ", " + area.Pt1.Y + "}";
+                        //obj["xy2"] = "{" + area.Pt2.X + ", " + area.Pt2.Y + "}";
+                        //obj["xy3"] = "{" + area.Pt3.X + ", " + area.Pt3.Y + "}";
+                        //obj["xy4"] = "{" + area.Pt4.X + ", " + area.Pt4.Y + "}";
+
+                        Squad sxy = area.ToSquad();
+                        sxy = sxy * factor;
+
+                        obj["xy1"] = "{" + sxy.LT.X + ", " + sxy.LT.Y + "}";
+                        obj["xy2"] = "{" + sxy.RT.X + ", " + sxy.RT.Y + "}";
+                        obj["xy3"] = "{" + sxy.LB.X + ", " + sxy.LB.Y + "}";
+                        obj["xy4"] = "{" + sxy.RB.X + ", " + sxy.RB.Y + "}";
+
+                        enfAreas.Add(obj);
+                    }
+
+                    sendAI["enf_area"] = enfAreas;
+
+                    // Image -> Base64 
+                    Byte[] imgData = File.ReadAllBytes(strImage);
+                    sendAI["enf_image"] = Convert.ToBase64String(imgData);
+
+                    // AI Server Info
+                    ServerInfo aiServer = GlobalVariable.Instance().IctSkAIModule;
+                    //String uri = $"http://{aiServer.IP}:{aiServer.Port}/seokyung/AI/reqCar.api";
+                    String uri = $"http://{aiServer.IP}:{aiServer.Port}/car";
+
+                    String strRet = await SendJsonData(uri, sendAI.ToString(Newtonsoft.Json.Formatting.Indented));
+
+                    if (strRet == "")
+                        return -1;
+
+                    JObject aiRet = JObject.Parse(strRet);
+                    int CarCount = aiRet["car_count"].ToInt();
+                    JArray CarAreas = (JArray)aiRet["car_area"];
+                    nRet = CarCount;
+
+                    foreach(JObject c in CarAreas)
+                    {
+                        int nLane = c["enf_area_id"].ToInt();
+                        Point pt1 = GetXYValue(c["xy1"].ToString());
+                        Point pt2 = GetXYValue(c["xy2"].ToString());
+                        Point pt3 = GetXYValue(c["xy3"].ToString());
+                        Point pt4 = GetXYValue(c["xy4"].ToString());
+
+                        double minX = Math.Min(pt1.X, Math.Min(pt2.X, Math.Min(pt3.X, pt4.X)));
+                        double minY = Math.Min(pt1.Y, Math.Min(pt2.Y, Math.Min(pt3.Y, pt4.Y)));
+                        double maxX = Math.Max(pt1.X, Math.Max(pt2.X, Math.Max(pt3.X, pt4.X)));
+                        double maxY = Math.Max(pt1.Y, Math.Max(pt2.Y, Math.Max(pt3.Y, pt4.Y)));
+
+                        double midX = minX + ((maxX - minX) / 2.0);
+
+                        bool intrude = false;
+
+                        // 검출 차량 정지선 위반 확인
+                        if(IsParallel)
+                        {
+                            if (maxY > A)
+                                intrude = true;
+                        }
+                        else
+                        {
+                            double dV = A * midX + B;
+                            if (maxY > dV)
+                                intrude = true;
+                        }
+
+                        DetectInfo dt = DetectDic[nLane];
+                        if(dt == null)
+                        {
+                            // 추가
+                        }
+                        else
+                        {
+                            // 업데이트
+                        }
+
+                    }
+
+                }
+
+            }
+            catch (Exception ex)
+            {
+                log.Error($" Exception => {ex.Message}");
+                return -1;
+            }
+
+            return nRet;
+        }
+
+        private Point GetXYValue(String strXY)
+        {
+            try
+            {
+                strXY = strXY.Replace("{", "");
+                strXY = strXY.Replace("}", "");
+                String[] XY = strXY.Split(new char[] { ',' });
+
+                return new Point(Convert.ToInt32(XY[0]),
+                    Convert.ToInt32(XY[1]));
+            }
+            catch (Exception ex)
+            {
+                log.Error($"[GetXYValue] - {strXY} => {ex.Message}");
+                return new Point(0, 0);
+            }
+        }
+        #endregion
+
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - 검지 초기화 
+        //==============================================================================
+        public void DetectInfoReset()
+        {
+
+        }
+
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - 번호 인식
+        //==============================================================================
+        public bool GetLPRResult_Local()
+        {
+            foreach(KeyValuePair<int, DetectInfo> k in DetectDic)
+            {
+                DetectInfo detectInfo = k.Value;
+
+                if(detectInfo.IsChange)
+                {
+                    LPRManager lprManager = GlobalVariable.Instance().LPREngine;
+                    if (lprManager != null)
+                    {
+                        lprManager.AddLPRQueue(detectInfo);
+
+                        if (detectInfo.LPRWaitEvent.WaitOne(MAX_LPR_TIMEOUT))
+                        {
+                            // 기타 처리
+
+                        }
+                        else
+                            continue;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - 결과 저장 및 전송
+        //==============================================================================
+        #region [ Send Detect Result ]
+        public async Task<bool> SendDetectResult()
+        {
+            return true;
+        }
+        #endregion 
+
+        //==============================================================================
+        // [2020-11-29, By Pointor] - 위반 차량 검지 함수
+        //==============================================================================
+        #region [ Detect Func ]
+        public async Task DetectFunc(int nDetectCount)
+        {
+            OperMsg = $"{nDetectCount}차 단속을 시작 합니다. [사진 캡처]";
+            log.Debug($"{SiteID} " + OperMsg);
+
+            // 현재 이미지 Capture
+            bool tf = await GetCaptureImage();
+
+            if(!tf)
+            {
+                OperMsg = "이미지를 얻는데 실패했습니다.";
+                log.Debug($"{SiteID} " + OperMsg);
+                return;
+            }
+
+            // 중간 신호 확인
+            if (SigColor == SignalColor.Signal_Red)
+            {
+                DetectInfoReset();
+                return;
+            }
+
+            OperMsg = $"AI Server에 차량검출을 요청 합니다.";
+            log.Debug($"{SiteID} " + OperMsg);
+
+            // AI를 통한 차량 검출 
+            // 정지선 위반 검출
+            // 검출된 차량 차선 확인
+            int nRetCount = await GetCarInfoToAI(CamOrgName);
+
+            if (nRetCount < 0)
+            {
+                OperMsg = "AI Server에 차량검출에 실패했습니다.";
+                log.Debug($"{SiteID} " + OperMsg);
+                return;
+            }
+            else if(nRetCount == 0)
+            {
+                OperMsg = "AI Server - 검출된 차량이 없습니다.";
+                log.Debug($"{SiteID} " + OperMsg);
+                return;
+            }
+            else
+            {
+                OperMsg = $"AI Server - 모든 차선에서 {nRetCount}대의 차량이 검출되었습니다.";
+                log.Debug($"{SiteID} " + OperMsg);
+            }
+
+            // 중간 신호 확인
+            if (SigColor == SignalColor.Signal_Red)
+            {
+                DetectInfoReset();
+                return;
+            }
+
+            OperMsg = "번호인식을 수행합니다.";
+            log.Debug($"{SiteID} " + OperMsg);
+
+            // 번호 인식 
+            GetLPRResult_Local();
+            
+            // 중간 신호 확인
+            if (SigColor == SignalColor.Signal_Red)
+            {
+                DetectInfoReset();
+                return;
+            }
+
+            OperMsg = $"{nDetectCount} 차 결과를 전송 합니다.";
+            log.Debug($"{SiteID} " + OperMsg);
+
+            // 결과 전송
+            SendDetectResult();
+
+            OperMsg = "결과 전송 완료";
+            log.Debug($"{SiteID} " + OperMsg);
+        }
+
+        #endregion
+
+    }
+}
