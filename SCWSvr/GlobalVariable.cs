@@ -63,7 +63,7 @@ namespace SCWSvr
         public String AuthToken { set; get; }
 
         public ServerInfo IctSkAIModule { set; get; }
-
+        public ServerInfo ClientInfo { set; get; }
         public int WebServerPort { set; get; }
 
         //==============================================================================
@@ -176,6 +176,10 @@ namespace SCWSvr
                 IctSkAIModule.IP = "127.0.0.1";
                 IctSkAIModule.Port = 9874;
             }
+
+            String ClientId = (AppConfiguration.GetAppConfig("Client") == null ? "0" : AppConfiguration.GetAppConfig("Client"));
+            ClientInfo = GetServerInfo(ClientId);
+
         }
 
         public void LoadSCWSiteInfo()
@@ -298,11 +302,173 @@ namespace SCWSvr
         }
 
 
+        public void AddSiteInfo(SiteInfo s)
+        {
+            // DB에 사이트 정보 Insert 
+            InsertSiteToDB(s);
+
+            Sites.Add(s);
+        }
+
+        public void DeleteSiteInfo(SiteInfo s)
+        {
+            DeleteSiteToDB(s);
+
+            Sites.Remove(s);
+        }
+
+        public bool InsertSiteToDB(SiteInfo s)
+        {
+            string strQuery = $"INSERT INTO tb_site_info (site_id, site_name, reg_user_id, reg_date_time, site_type_cd, line_count) " +
+                $"VALUES ('{s.SiteID}', '{s.SiteName}', 'SYSTEM', '{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}', '01', {s.LaneCount});";
+
+            return (ExecuteQuery(strQuery) > 0);
+        }
+
+        public bool DeleteSiteToDB(SiteInfo s)
+        {
+            foreach (DeviceInfo dev in s.DeviceList)
+            {
+                DeleteDevToDB(dev);
+            }
+
+            string strQuery = $"DELETE FROM tb_site_info WHERE site_id='{s.SiteID}'";
+
+            return (ExecuteQuery(strQuery) > 0);
+        }
+
+        public void AddDevInfo(SiteInfo s, DeviceInfo dev)
+        {
+            InsertDevsToDB(dev);
+            s.DeviceList.Add(dev);
+        }
+
+        public void DelDevInfo(SiteInfo s, DeviceInfo dev)
+        {
+            DeleteDevToDB(dev);
+            s.DeviceList.Remove(dev);
+        }
+
+        public bool InsertDevsToDB(DeviceInfo dev)
+        {
+            string strQuery = $"INSERT INTO tb_device_info (site_id, device_type_cd, device_ip, device_port, device_name, " +
+                $"device_con_id, device_con_pwd, company_cd, model_name, reg_user_id, reg_date_time, enf_type_cd) " +
+                $"VALUES ('{dev.SiteID}', '{dev.DevType}', '{dev.IP}', {dev.Port}, '{dev.DevName}'," +
+                $"'{dev.UserID}','{dev.UserPwd}', '{dev.Maker}', '{dev.Model}', 'SYSTEM', '{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}', '003');";
+
+            strQuery += "SELECT max(device_id) FROM tb_device_info";
+            bool bRet = false;
+
+            try
+            {
+                string connStr = DBInfo.GetConnectString();
+
+                using (MySqlConnection conn = new MySqlConnection(connStr))
+                {
+                    conn.Open();
+                    MySqlCommand cmd = new MySqlCommand(@strQuery, conn);
+                    int idx = (int)cmd.ExecuteScalar();
+                    dev.DBIdx = idx;
+                    bRet = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error($"query ===> {strQuery} : {ex.Message}");
+                return false;
+            }
+            return bRet;
+        }
+
+        public bool DeleteDevToDB(DeviceInfo dev)
+        {
+            string strQuery = $"DELETE FROM tb_device_info WHERE device_id={dev.DBIdx}";
+
+            return (ExecuteQuery(strQuery) > 0);
+        }
+
+        public void InsertAreaInfoToDB(DeviceInfo camInfo)
+        {
+            foreach(AreaInfo area in camInfo.AreaList)
+            {
+                string strQuery = $"INSERT INTO tb_enf_area_info (device_id, area_x1, area_y1, " +
+                    $"area_x2, area_y2, area_x3, area_y3, area_x4, area_y4, width, height, " +
+                    $"zone_id, special_zone_id) " +
+                $"VALUES ({camInfo.DBIdx}, {area.Pt1.X}, {area.Pt1.Y}, {area.Pt2.X}, {area.Pt2.Y}," +
+                $"{area.Pt3.X}, {area.Pt3.Y}, {area.Pt4.X}, {area.Pt4.Y}, {area.Width}, {area.Height}," +
+                $"{(int)area.ZoneID}, {area.LaneID});";
+
+                strQuery += "SELECT max(area_id) FROM tb_enf_area_info";
+
+                try
+                {
+                    string connStr = DBInfo.GetConnectString();
+
+                    using (MySqlConnection conn = new MySqlConnection(connStr))
+                    {
+                        conn.Open();
+                        MySqlCommand cmd = new MySqlCommand(@strQuery, conn);
+                        int idx = (int)cmd.ExecuteScalar();
+                        area.DBIdx = idx;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    log.Error($"query ===> {strQuery} : {ex.Message}");
+                    return;
+                }
+            }
+        }
+
+        public void DeleteAreaInfoToDB(DeviceInfo camInfo)
+        {
+            string strQuery = $"DELETE FROM tb_enf_area_info WHERE device_id={camInfo.DBIdx};";
+            ExecuteQuery(strQuery);
+        }
+        #endregion
+
+
+        #region [ Utils ]
+
         public static String GetINIFilename()
         {
             return AppDomain.CurrentDomain.BaseDirectory + @"Setting\itcskscwsvr.ini";
         }
-        #endregion
 
+        private int nEventID = 0;
+        object lockObj = new object();
+        public int GetEventID()
+        {
+            int nRet = 0;
+            lock(lockObj)
+            {
+                nRet = nEventID++;
+            }
+            return nRet;
+        }
+
+        public int ExecuteQuery(String strQuery)
+        {
+            int ret = 0;
+            try
+            {
+                string connStr = DBInfo.GetConnectString();
+
+                using (MySqlConnection conn = new MySqlConnection(connStr))
+                {
+                    conn.Open();
+                    MySqlCommand cmd = new MySqlCommand(@strQuery, conn);
+                    ret = cmd.ExecuteNonQuery();
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error($"query ===> {strQuery} : {ex.Message}");
+                return 0;
+            }
+
+            return ret;
+        }
+        #endregion
     }
 }

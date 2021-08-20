@@ -57,7 +57,41 @@ namespace SCWProxy
             if(siteWin.ShowDialog() == true &&
                 siteWin.Model.Site != null)
             {
-                Sites.Add(siteWin.Model.Site);
+                if(siteWin.Model.DevIP != "")
+                {
+                    DeviceInfo dev = new DeviceInfo();
+                    dev.IP = siteWin.Model.DevIP;
+                    
+                    if(dev.IP == "192.168.219.18")
+                    {
+                        dev.Maker = "001";
+                        dev.Model = "KETC";
+                        dev.Port = 4470;
+                        dev.DevType = "027";
+                    }
+                    else if(dev.IP == "192.168.219.19")
+                    {
+                        dev.Maker = "001";
+                        dev.Model = "B1Image";
+                        dev.Port = 100;
+                        dev.DevType = "028";
+                    }
+                    else
+                    {
+                        dev.Maker = "001";
+                        dev.Model = "PASSNET";
+                        dev.Port = 9300;
+                        dev.DevType = "008";
+                    }
+                    dev.SiteID = siteWin.Model.SiteID;
+                    dev.Site = siteWin.Model.Site;
+
+                    siteWin.Model.Site.DeviceList.Add(dev);
+
+                    siteWin.Model.Site.ConnectDev();
+                }
+
+                GlobalVariable.Instance.InsertSiteInfo(siteWin.Model.Site);
             }
         }
 
@@ -89,7 +123,7 @@ namespace SCWProxy
             if (result == true)
             {
                 // Delete
-                Sites.Remove(SelectedSite);
+                GlobalVariable.Instance.DeleteSiteInfo(SelectedSite);
             }
         }
         #endregion

@@ -10,9 +10,9 @@ using System.Threading.Tasks;
 
 namespace SCWProxy.RelaySocket
 {
-    public class AsyncRelayServerSocket
+    public class AsyncPassnetServerSocket
     {
-        private readonly ILog log = LogManager.GetLogger(typeof(AsyncRelayServerSocket));
+        private readonly ILog log = LogManager.GetLogger(typeof(AsyncPassnetServerSocket));
 
         // 클라이언트 접속 이벤트
         public event DelOnSocketEvent OnNewClientConnect = null;
@@ -26,7 +26,7 @@ namespace SCWProxy.RelaySocket
         protected TcpListener tcpListener;
 
         //클라이언트 리스트
-        protected List<AsyncRelayClientSocket> clientList = new List<AsyncRelayClientSocket>();
+        protected List<AsyncPassnetClientSocket> clientList = new List<AsyncPassnetClientSocket>();
 
         //강제 종료 플래그
         protected bool shutdown = false;
@@ -52,7 +52,7 @@ namespace SCWProxy.RelaySocket
         /// <summary>
         /// 접속된 클라이언트 리스트
         /// </summary>
-        public List<AsyncRelayClientSocket> ClientList
+        public List<AsyncPassnetClientSocket> ClientList
         {
             get
             {
@@ -60,7 +60,7 @@ namespace SCWProxy.RelaySocket
             }
         }
 
-        public AsyncRelayServerSocket()
+        public AsyncPassnetServerSocket()
         {
             MaxConnect = 1000;
         }
@@ -137,7 +137,7 @@ namespace SCWProxy.RelaySocket
         /// 클라이언트 리스트에서 삭제
         /// </summary>
         /// <param name="client"></param>
-        public void RemoveClient(AsyncRelayClientSocket client)
+        public void RemoveClient(AsyncPassnetClientSocket client)
         {
             if (client == null) return;
 
@@ -178,7 +178,7 @@ namespace SCWProxy.RelaySocket
 
                 //새로 소켓 생성
                 Socket newSocket = tcpListener.EndAcceptSocket(arg);
-                AsyncRelayClientSocket newClient = new AsyncRelayClientSocket(this, newSocket);
+                AsyncPassnetClientSocket newClient = new AsyncPassnetClientSocket(this, newSocket);
 
                 lock (lockObj)
                 {

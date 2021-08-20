@@ -73,6 +73,7 @@ namespace SCWProxy.ViewModel
             win.Owner = mainwin;
             if(win.ShowDialog() == true)
             {
+                UserInfo = win.Model.UserInfo;
                 IsLogin = true;
             }
         }
@@ -113,7 +114,7 @@ namespace SCWProxy.ViewModel
 
             UserInfo = new AuthInfo()
             {
-                UserName = "admin",
+                UserID = "admin",
                 UserPwd = "********"
             };
         }
@@ -121,22 +122,22 @@ namespace SCWProxy.ViewModel
 
         #region [ MainServer ]
 
-        AsyncRelayServerSocket _RelayServer = null;
+        AsyncPassnetServerSocket _PassnetServer = null;
 
         public void CreateServer()
         {
-            _RelayServer = new AsyncRelayServerSocket();
-            _RelayServer.MaxConnect = 1000;
-            _RelayServer.Port = 9300;
-            _RelayServer.Start();
+            _PassnetServer = new AsyncPassnetServerSocket();
+            _PassnetServer.MaxConnect = 1000;
+            _PassnetServer.Port = 9300;
+            _PassnetServer.Start();
         }
 
         public void DestroyServer()
         {
-            if(_RelayServer != null)
+            if(_PassnetServer != null)
             {
-                if (_RelayServer.IsStarted)
-                    _RelayServer.Stop();
+                if (_PassnetServer.IsStarted)
+                    _PassnetServer.Stop();
             }
 
         }

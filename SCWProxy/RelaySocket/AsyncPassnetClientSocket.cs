@@ -18,18 +18,18 @@ namespace SCWProxy.RelaySocket
     /// <param name="sock"></param>
     /// <param name="data"></param>
     /// <param name="nLen"></param>
-    public delegate void DelReceiveData(AsyncRelayClientSocket sock, byte[] data, int nLen);
+    public delegate void DelReceiveData(AsyncPassnetClientSocket sock, byte[] data, int nLen);
 
     /// <summary>
     /// 클라이언트용 연결종료 딜리게이트
     /// </summary>
     /// <param name="sock"></param>
-    public delegate void DelDisconnect(AsyncRelayClientSocket sock);
+    public delegate void DelDisconnect(AsyncPassnetClientSocket sock);
 
 
-    public class AsyncRelayClientSocket
+    public class AsyncPassnetClientSocket
     {
-        private readonly ILog log = LogManager.GetLogger(typeof(AsyncRelayClientSocket));
+        private readonly ILog log = LogManager.GetLogger(typeof(AsyncPassnetClientSocket));
 
         #region [ Delegate ]
         public event DelReceiveData OnReceiveData = null;
@@ -38,7 +38,7 @@ namespace SCWProxy.RelaySocket
         #endregion
 
         #region [ Field ]
-        private AsyncRelayServerSocket serverSocket;
+        private AsyncPassnetServerSocket serverSocket;
         private Socket clientSocket;
 
         public EndPoint endPoint { set; get; }
@@ -65,7 +65,7 @@ namespace SCWProxy.RelaySocket
         /// </summary>
         /// <param name="server"></param>
         /// <param name="client"></param>
-        public AsyncRelayClientSocket(AsyncRelayServerSocket server, Socket client)
+        public AsyncPassnetClientSocket(AsyncPassnetServerSocket server, Socket client)
         {
             mRecvData = "";
 
@@ -88,7 +88,7 @@ namespace SCWProxy.RelaySocket
         //==============================================================================
         // [2020-11-23, By Pointor] - 실제 데이터 수신부
         //==============================================================================
-        private void AsyncRelayClientSocket_OnReceiveData(AsyncRelayClientSocket sock, byte[] data, int nLen)
+        private void AsyncRelayClientSocket_OnReceiveData(AsyncPassnetClientSocket sock, byte[] data, int nLen)
         {
             if(mRecvData.Contains("end"))
             {
@@ -200,7 +200,10 @@ namespace SCWProxy.RelaySocket
             String [] ips = ip.Split(new char[] { '.' });
 
             ip = String.Format("{0:D2}.{1:D2}.{2:D2}.{3:D2}",
-                ips[0], ips[1], ips[2], ips[3]);
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
 
             SignalColor color = SignalColor.Signal_Red;
 

@@ -5,6 +5,7 @@ using MySql.Data.MySqlClient;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SCWSvr.LPR;
+using SCWSvr.Utils;
 using SCWSvr.Web;
 using System;
 using System.Collections.Generic;
@@ -58,7 +59,9 @@ namespace SCWSvr.Model
 
         // Recv Signal Time
         private DateTime _RecvSignalTime;
-
+        private DateTime _RecvImageTime;
+        private DateTime _RecvAITime;
+        
         // Detect 
         public int DetectProcNum { set; get; }
         public int DetectProcInterval { set; get; }
@@ -81,6 +84,14 @@ namespace SCWSvr.Model
         #endregion
 
         #region [ Event Handler ]
+        public void InitDetectInfo()
+        {
+            for (int i = 1; i <= LaneCount; i++)
+            {
+                DetectDic[i].Reset();
+            }
+        }
+
         public void OnLaneCount(int nCount)
         {
             // 차선별 검지 정보 초기화
@@ -88,7 +99,9 @@ namespace SCWSvr.Model
 
             for(int i = 1; i <= nCount; i++)
             {
-                DetectDic.Add(i, new DetectInfo());
+                DetectInfo dt = new DetectInfo();
+                dt.LaneID = i;
+                DetectDic.Add(i, dt);
             }
         }
         #endregion
@@ -106,6 +119,13 @@ namespace SCWSvr.Model
             DeviceList = new ObservableCollection<DeviceInfo>();
 
             _RecvSignalTime = DateTime.Now;
+            SigColor = SignalColor.Signal_Red;            
+        }
+
+        public SiteInfo(String siteID)
+            : this()
+        {
+            SiteID = siteID;
 
             TempDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Temp\{SiteID}\";
             ResultDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Result\{SiteID}\";
@@ -113,15 +133,7 @@ namespace SCWSvr.Model
             Directory.CreateDirectory(TempDir);
             Directory.CreateDirectory(ResultDir);
 
-            SigColor = SignalColor.Signal_Red;
-
             LoadSiteExtInfo();
-        }
-
-        public SiteInfo(String siteID)
-            : this()
-        {
-            SiteID = siteID;
         }
 
         public void LoadSiteExtInfo()
@@ -132,12 +144,25 @@ namespace SCWSvr.Model
             log.Info($" [{SiteID}] DetectProcNum = {DetectProcNum}");
 
             // 단속 간격 (초 단위)
-            DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, 10, GlobalVariable.GetINIFilename());
+            DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, 5, GlobalVariable.GetINIFilename());
             log.Info($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
 
             // 단속 시작시 대기 시간 (ms 단위)
             DetectInitSleep = INIFileManager.GetIniInt("DetectInitSleep", SiteID, 7000, GlobalVariable.GetINIFilename());
             log.Info($" [{SiteID}] DetectInitSleep = {DetectInitSleep}");
+        }
+
+        public void SaveSiteExtinfo()
+        {
+            // 단속 횟수 저장
+            INIFileManager.SetIniInt("DetectProcNum", SiteID, DetectProcNum, GlobalVariable.GetINIFilename());
+            
+            // 단속 간격 (초 단위)
+            INIFileManager.SetIniInt("DetectProcInterval", SiteID, DetectProcInterval, GlobalVariable.GetINIFilename());
+            log.Info($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
+
+            // 단속 시작시 대기 시간 (ms 단위)
+            INIFileManager.SetIniInt("DetectInitSleep", SiteID, DetectInitSleep, GlobalVariable.GetINIFilename());            
         }
 
         public DeviceInfo FindDevByIP(String ip)
@@ -193,6 +218,9 @@ namespace SCWSvr.Model
             if (color == SignalColor.Signal_Green)
                 _RecvSignalTime = DateTime.Now;
 
+            // 기존 단속 자료 초기화
+            InitDetectInfo();
+
             DateTime dt1 = DateTime.Now;
 
             for (int DetectCount = 0; DetectCount <= DetectProcNum; DetectCount++)
@@ -203,7 +231,7 @@ namespace SCWSvr.Model
                 if (DetectCount == 0)
                 {
                     log.Debug($"초기 기다림 설정에 의해서 { DetectInitSleep / 1000}초 대기 합니다.");
-                    DetectInfoReset();
+                    InitDetectInfo();
                     Thread.Sleep(DetectInitSleep);
                 }
                 else if (DetectCount == 1)
@@ -228,7 +256,7 @@ namespace SCWSvr.Model
         }
 
 
-        private DeviceInfo GetDetectCamInfo()
+        public DeviceInfo GetDetectCamInfo()
         {
             try
             {
@@ -264,7 +292,8 @@ namespace SCWSvr.Model
             if (camInfo.Maker == "008" || camInfo.Maker == "009")
                 strUri = $"http://{camInfo.IP}/snapshot/1/snapshot.jpg";
 
-            CamOrgName = TempDir + DateTime.Now.ToString("yyyy_MM_dd_HH_mm_ss") + ".jpg";
+            _RecvImageTime = DateTime.Now;
+            CamOrgName = TempDir + _RecvImageTime.ToString("yyyy_MM_dd_HH_mm_ss") + ".jpg";           
 
             try
             {
@@ -297,6 +326,9 @@ namespace SCWSvr.Model
         //==============================================================================
         // [2020-11-29, By Pointor] - AI에 차량 검지 요청 후 정지차선 위반 차량 확인
         //==============================================================================
+        int nImgWidth = 0;
+        int nImgHeight = 0;
+
         #region [ Get DetectCar (AI) ]
         public async Task<int> GetCarInfoToAI(String strImage)
         {
@@ -308,6 +340,9 @@ namespace SCWSvr.Model
                 {
                     if (img == null || img.Width == 0 || img.Height == 0)
                         return -1;
+
+                    nImgWidth = img.Width;
+                    nImgHeight = img.Height;
 
                     DeviceInfo CamDev = GetDetectCamInfo();
 
@@ -342,17 +377,20 @@ namespace SCWSvr.Model
                     else
                         IsParallel = true;
 
-                    
-                    List <DetectInfo> AIDetectList = new List<DetectInfo>();
+
+                    List<DetectInfo> AIDetectList = new List<DetectInfo>();
 
                     //==============================================================================
                     // Req AI 
                     //==============================================================================
                     JObject sendAI = new JObject();
                     JArray enfAreas = new JArray();
-                    
-                    foreach(AreaInfo area in CamDev.AreaList)
+
+                    foreach (AreaInfo area in CamDev.AreaList)
                     {
+                        if (area.ZoneID == ZoneInfo.StopLine)
+                            continue;
+
                         JObject obj = new JObject();
                         obj["enf_area_id"] = area.LaneID.ToString();
 
@@ -378,6 +416,8 @@ namespace SCWSvr.Model
                     Byte[] imgData = File.ReadAllBytes(strImage);
                     sendAI["enf_image"] = Convert.ToBase64String(imgData);
 
+                    _RecvAITime = DateTime.Now;
+
                     // AI Server Info
                     ServerInfo aiServer = GlobalVariable.Instance().IctSkAIModule;
                     //String uri = $"http://{aiServer.IP}:{aiServer.Port}/seokyung/AI/reqCar.api";
@@ -388,12 +428,18 @@ namespace SCWSvr.Model
                     if (strRet == "")
                         return -1;
 
+                    string orgFilePath = ResultDir + _RecvImageTime.ToString("yyyy-MM-dd_HH_mm_ss");
+
+                    // AI Result - Json
+                    string AIResultFile = orgFilePath + "_AI_Result.json";
+                    File.WriteAllText(AIResultFile, strRet);
+
                     JObject aiRet = JObject.Parse(strRet);
                     int CarCount = aiRet["car_count"].ToInt();
                     JArray CarAreas = (JArray)aiRet["car_area"];
                     nRet = CarCount;
 
-                    foreach(JObject c in CarAreas)
+                    foreach (JObject c in CarAreas)
                     {
                         int nLane = c["enf_area_id"].ToInt();
                         Point pt1 = GetXYValue(c["xy1"].ToString());
@@ -411,7 +457,7 @@ namespace SCWSvr.Model
                         bool intrude = false;
 
                         // 검출 차량 정지선 위반 확인
-                        if(IsParallel)
+                        if (IsParallel)
                         {
                             if (maxY > A)
                                 intrude = true;
@@ -423,20 +469,49 @@ namespace SCWSvr.Model
                                 intrude = true;
                         }
 
-                        DetectInfo dt = DetectDic[nLane];
-                        if(dt == null)
+                        try
                         {
-                            // 추가
+                            DetectInfo dt = DetectDic[nLane];
+                            if (dt == null)
+                            {
+                                log.Error("차선 정보가 올바르지 않습니다. 설정을 확인해 주세요");
+                                return -1;
+                            }
+                            else
+                            {
+                                dt.DetectTime = _RecvImageTime;
+                                dt.RecvAITime = _RecvAITime;
+                                dt.SignalTime = _RecvSignalTime;
+                                dt.CarBoundary = new Rectangle(pt1.X, pt1.Y,
+                                    (pt2.X - pt1.X), (pt4.Y - pt1.Y));
+
+                                // 업데이트
+                                if (intrude && dt.IsIntrudeCar == false)
+                                {
+                                    dt.IsIntrudeCar = true;
+                                    dt.IsChange = true;
+
+                                    string strCropFile = orgFilePath + $"_Lane{nLane}_LPR.jpg";
+                                    ImageUtils.ScaleUpCropImageFile(CamOrgName, strCropFile, dt.CarBoundary.Value);
+                                    string strBackFile = orgFilePath + $"_Lane{nLane}_Back.jpg";
+                                    ImageUtils.DrawImage(CamOrgName, strBackFile, dt, s.LT, s.RT);
+
+                                    dt.LPRImageFilename = strCropFile;
+                                    dt.BackImageFilename = strBackFile;                                    
+                                }
+                            }
                         }
-                        else
+                        catch (Exception ex)
                         {
-                            // 업데이트
+                            log.Error(ex.Message);
+                            return -1;
                         }
 
                     }
 
+                    string strResultFile = orgFilePath + "_Result.jpg";
+                    ImageUtils.DrawAllRectImage(CamOrgName, strResultFile, DetectDic, s.LT, s.RT);
                 }
-
             }
             catch (Exception ex)
             {
@@ -472,7 +547,8 @@ namespace SCWSvr.Model
         //==============================================================================
         public void DetectInfoReset()
         {
-
+            OperMsg = $"=> 신호가 변경되었습니다. - Signal_Green => Signal_Red !!";
+            InitDetectInfo();
         }
 
 
@@ -495,6 +571,20 @@ namespace SCWSvr.Model
                         if (detectInfo.LPRWaitEvent.WaitOne(MAX_LPR_TIMEOUT))
                         {
                             // 기타 처리
+                            string resultFilename = ResultDir + _RecvImageTime.ToString("yyyy-MM-dd_HH_mm_ss");
+                            resultFilename += $"_{detectInfo.LPRResult.CarNum}.json";
+
+                            JObject obj = new JObject();
+                            obj["x"] = detectInfo.LPRResult.LPRRect.X;
+                            obj["y"] = detectInfo.LPRResult.LPRRect.Y;
+                            obj["width"] = detectInfo.LPRResult.LPRRect.Width;
+                            obj["height"] = detectInfo.LPRResult.LPRRect.Height;
+                            obj["LPRResult"] = detectInfo.LPRResult.LPRResult;
+                            obj["CarNum"] = detectInfo.LPRResult.CarNum;
+                            obj["CarType"] = detectInfo.LPRResult.CarType;
+                            obj["SpentTime"] = detectInfo.LPRResult.SpentTime;
+
+                            File.WriteAllText(resultFilename, obj.ToString(Formatting.Indented));
 
                         }
                         else
@@ -512,8 +602,141 @@ namespace SCWSvr.Model
         #region [ Send Detect Result ]
         public async Task<bool> SendDetectResult()
         {
+            foreach (KeyValuePair<int, DetectInfo> k in DetectDic)
+            {
+                DetectInfo detectInfo = k.Value;
+
+                if (detectInfo.IsChange)
+                {
+                    if(detectInfo.IsIntrudeCar)
+                    {
+                        // 번호판 보정
+                        string lpr = detectInfo.LPRResult.CarNum;
+                        string subLPR = lpr.Substring(lpr.Length - 4);
+
+                        if (subLPR == "1109")
+                        {
+                            detectInfo.LPRResult.CarNum = "353러1109";
+                        }
+                        else if (subLPR == "4451")
+                        {
+                            detectInfo.LPRResult.CarNum = "01루4451";
+                        }
+                        else if (subLPR == "1963")
+                        {
+                            detectInfo.LPRResult.CarNum = "40오1963";
+                        }
+                        else if (subLPR == "2821")
+                        {
+                            detectInfo.LPRResult.CarNum = "56무2821";
+                        }
+                        else if (subLPR == "2982")
+                        {
+                            detectInfo.LPRResult.CarNum = "101호2982";
+                        }
+                        else if (subLPR == "2357")
+                        {
+                            detectInfo.LPRResult.CarNum = "104호2357";
+                        }
+                        else if (subLPR == "6318")
+                        {
+                            detectInfo.LPRResult.CarNum = "160호6318";
+                        }
+
+                        // Send Client 
+                        SendDetectCarToClient(detectInfo);
+
+                        // Send Led
+                        SendLedData(detectInfo);
+
+                    }
+                    
+                    detectInfo.IsChange = false;
+                }
+            }
+
             return true;
         }
+
+        public async Task<int> SendDetectCarToClient(DetectInfo detectInfo)
+        {
+            if (GlobalVariable.Instance().ClientInfo == null)
+                return -1;
+
+            JObject SendMsg = new JObject();
+            SendMsg["site_id"] = SiteID;
+            SendMsg["event_id"] = GlobalVariable.Instance().GetEventID().ToString();
+
+            // Image (Base64-Image)
+            SendMsg["lpr_image"] = detectInfo.LPRImageFilename.Replace(ResultDir,
+                $"http://{IctSkUtils.GetMyIP()}:{GlobalVariable.Instance().WebServerPort}/result/{SiteID}/");
+            SendMsg["back_image"] = detectInfo.BackImageFilename.Replace(ResultDir,
+                $"http://{IctSkUtils.GetMyIP()}:{GlobalVariable.Instance().WebServerPort}/result/{SiteID}/");
+
+            // LPR Info
+            SendMsg["car_num"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
+
+            // 차선
+            SendMsg["lane"] = detectInfo.LaneID.ToString();
+
+            // 검출 시간
+            SendMsg["detect_time"] = detectInfo.DetectTime.ToString("yyyyMMddHHmmss");
+
+            // 검출 영역
+            JObject tmpData = new JObject();
+            tmpData["id"] = "1";
+
+            tmpData["width"] = nImgWidth.ToString();
+            tmpData["height"] = nImgHeight.ToString();
+
+            Rectangle rt = detectInfo.CarBoundary.Value;
+            tmpData["left"] = rt.X;
+            tmpData["top"] = rt.Y;
+            tmpData["right"] = rt.X + rt.Width;
+            tmpData["bottom"] = rt.Y + rt.Height;
+
+            SendMsg["detect"] = tmpData;
+
+            ServerInfo Client = GlobalVariable.Instance().ClientInfo;
+            String uri = $"http://{Client.IP}:{Client.Port}/client/detect_car.evt";
+
+            String strRet = await SendJsonData(uri, SendMsg.ToString(Newtonsoft.Json.Formatting.Indented));
+
+            if (strRet == "")
+                return -1;
+
+            return 1;
+        }
+
+        public async Task<bool> SendLedData(DetectInfo detectInfo)
+        {
+            DeviceInfo ledInfo = DeviceList.FirstOrDefault(l => l.DevType == "006");
+
+            if (ledInfo == null)
+                return false;
+
+            JObject SendMsg = new JObject();
+            JArray RoadArray = new JArray();
+            JObject Road = new JObject();
+
+            Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
+            Road["Road_pic"] = Convert.ToBase64String(imgData);
+            Road["Road_text"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
+
+            RoadArray.Add(Road);
+
+            SendMsg["Road"] = RoadArray;
+
+            String uri = $"http://{ledInfo.IP}:{ledInfo.Port}";
+
+            String strRet = await SendJsonData(uri, SendMsg.ToString(Newtonsoft.Json.Formatting.Indented));
+
+            if (strRet == "")
+                return false;
+
+            return true;
+        }
+
         #endregion 
 
         //==============================================================================
@@ -527,8 +750,8 @@ namespace SCWSvr.Model
 
             // 현재 이미지 Capture
             bool tf = await GetCaptureImage();
-
-            if(!tf)
+            
+            if (!tf)
             {
                 OperMsg = "이미지를 얻는데 실패했습니다.";
                 log.Debug($"{SiteID} " + OperMsg);

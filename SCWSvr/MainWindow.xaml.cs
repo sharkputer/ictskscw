@@ -24,6 +24,7 @@ using System.Threading;
 using SCWSvr.Web;
 using System.Net;
 using System.Windows.Threading;
+using SimpleHttpServer.RouteHandlers;
 
 namespace SCWSvr
 {
@@ -141,7 +142,15 @@ namespace SCWSvr
 
         public void OnVideo(MainWindow mainWin)
         {
+            DeviceInfo cam = SelectedSite.GetDetectCamInfo();
+
+            if (cam == null)
+                return;
+
             // 영상 보기
+            VideoWin win = new VideoWin(cam);
+            win.Owner = mainWin;
+            win.ShowDialog();
         }
 
         private void OnLogin(MainWindow mainwin)
@@ -181,6 +190,7 @@ namespace SCWSvr
         }
         #endregion
 
+
         #region [ Web Server ]
         private void CreateWebServer()
         {
@@ -197,6 +207,15 @@ namespace SCWSvr
                     Method = "POST",
                     Callable = SignalChangeHandler
                 },
+                new Route()
+                    {
+                        Callable = new FileSystemRouteHandler()
+                        {
+                            BasePath = AppDomain.CurrentDomain.BaseDirectory + "Result"
+                        }.Handle,
+                        UrlRegex = "^\\/result\\/(.*)$",
+                        Method = "GET"
+                    }
             };
 
             httpServer = new HttpServer(
@@ -322,6 +341,7 @@ namespace SCWSvr
         }
 
         #endregion
+
 
         public void Close()
         {

@@ -15,6 +15,7 @@ using System.Windows.Shapes;
 using Telerik.Windows.Controls;
 using log4net;
 using SCWSvr.Model;
+using MySql.Data.MySqlClient;
 
 namespace SCWSvr
 {
@@ -50,16 +51,45 @@ namespace SCWSvr
 
         public AuthInfo IsLogin(String userID, String userPwd)
         {
-            if (userID == "admin" && userPwd == "********")
+            string strQuery = $"SELECT * FROM tb_user_info WHERE user_id='{userID}' AND user_pwd='{userPwd}'";
+
+            String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
+
+            AuthInfo authInfo = null;
+
+            try
             {
-                return new AuthInfo()
+                using (MySqlConnection conn = new MySqlConnection(strCon))
                 {
-                    UserName = "admin",
-                    UserPwd = "********"
-                };
+                    conn.Open();
+
+                    if (conn.State == System.Data.ConnectionState.Open)
+                    {
+                        MySqlCommand cmd = new MySqlCommand(strQuery, conn);
+                        MySqlDataReader reader = cmd.ExecuteReader();
+
+                        if (reader.Read())
+                        {
+                            authInfo = new AuthInfo();
+                            authInfo.UserID = userID;
+                            authInfo.UserPwd = userPwd;
+                            authInfo.AuthToken = reader["auth_token"].ToString();
+                            authInfo.Priv = (AuthPriv)reader["auth_no"].ToInt();
+                        }
+
+                        reader.Close();
+
+                        conn.Close();
+                    }
+                }
             }
-            else
+            catch (Exception ex)
+            {
+                log.Error($"DB exception ==> {ex.Message}");
                 return null;
+            }
+
+            return authInfo;
         }
 
         public void OnOK(LoginWin loginWin)
@@ -67,7 +97,7 @@ namespace SCWSvr
             String strPwd = loginWin.PwdBox.Password;
 
             // login
-            UserInfo = IsLogin(UserID, strPwd);
+            AuthInfo authInfo = IsLogin(UserID, strPwd);
             // for test
             /*
             AuthInfo authInfo = new AuthInfo();
@@ -77,17 +107,24 @@ namespace SCWSvr
             authInfo.UserPriv = AuthType.Administrator;
             authInfo.AuthorityMaxChannel = 30;// obj["max_allocable_channel"].ToInt();
             */
-            if (UserInfo == null)
+            if (authInfo == null)
             {
                 LoginMsg = "id 또는 password 가 잘못되었습니다. 다시 확인 해 주십시요";
                 return;
             }
+
+            UserInfo = authInfo;
 
             loginWin.DialogResult = true;
 
             loginWin.Close();
         }
 
+        public void OnCancel(LoginWin loginWin)
+        {
+            loginWin.DialogResult = false;
+            loginWin.Close();
+        }
     }
 
 

@@ -31,8 +31,7 @@ namespace SCWSvr
         {
             for(int i = 0; i < 10; i++)
             {
-                if(i < 4)
-                    ProcNums.Add(i);
+                ProcNums.Add(i);
 
                 InitWaitSecs.Add(i);
             }
@@ -161,7 +160,7 @@ namespace SCWSvr
             Sitewin.Owner = win;
             if(Sitewin.ShowDialog() == true)
             {
-                AllSites.Add(Sitewin.Model.Site);
+                GlobalVariable.Instance().AddSiteInfo(Sitewin.Model.Site);
             }
         }
 
@@ -189,7 +188,7 @@ namespace SCWSvr
             if (result == true)
             {
                 // Delete
-                AllSites.Remove(SelectedSite);
+                GlobalVariable.Instance().DeleteSiteInfo(SelectedSite);
             }
         }
 
@@ -198,6 +197,7 @@ namespace SCWSvr
         {
             SetRGNWin win = new SetRGNWin();
             win.Owner = MainView;
+            win.Model.SelectedSite = SelectedSite;
 
             if(win.ShowDialog() == true) 
             {
@@ -208,11 +208,16 @@ namespace SCWSvr
         private void OnAddCam(SettingWin win)
         {
             DevInfoWin devWin = new DevInfoWin();
-            devWin.Owner = MainView;
+            devWin.Owner = win;
 
             if(devWin.ShowDialog() == true)
             {
+                DeviceInfo dev = devWin.Model.DevInfo;
+                dev.Site = SelectedSite;
+                dev.SiteID = SelectedSite.SiteID;
+
                 // Apply
+                GlobalVariable.Instance().AddDevInfo(SelectedSite, dev);
             }
         }
 
@@ -233,7 +238,7 @@ namespace SCWSvr
             if (result == true)
             {
                 // Delete
-                SelectedSite.DeviceList.Remove(SelectedDev);
+                GlobalVariable.Instance().DelDevInfo(SelectedSite, SelectedDev);
             }
         }
 
@@ -247,12 +252,20 @@ namespace SCWSvr
 
         private void OnSetProcNum()
         {
+            if (SelectedSite == null)
+                return;
 
+            SelectedSite.DetectProcNum = SelectedProcNum;
+            SelectedSite.SaveSiteExtinfo();
         }
 
         private void OnSetInitWaitSec()
         {
+            if (SelectedSite == null)
+                return;
 
+            SelectedSite.DetectInitSleep = SelectedInitWaitSec * 1000;
+            SelectedSite.SaveSiteExtinfo();
         }
 
         private void OnSearchSiteName(String filter)
@@ -290,6 +303,10 @@ namespace SCWSvr
             }
 
             AllDevs = SelectedSite.DeviceList;
+
+            SelectedProcNum = SelectedSite.DetectProcNum;
+
+            SelectedInitWaitSec = SelectedSite.DetectInitSleep / 1000;
         }
         #endregion
     }

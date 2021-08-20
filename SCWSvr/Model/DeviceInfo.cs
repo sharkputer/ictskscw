@@ -40,6 +40,27 @@ namespace SCWSvr.Model
             get { return DevName + $"({IP} - {DevType})"; }
         }
 
+        public DeviceInfo()
+        {
+            DBIdx = -1;
+            ServerID = -1;
+            SiteID = "unknown";
+            IP = "127.0.0.1";
+            Port = 80;
+            DevName = "unknown";
+            DevType = "002";
+            UserID = "";
+            UserPwd = "";
+            Maker = "001";
+            Model = "Seokyung";
+            EnfTypeCD = "003";
+
+            // Ext 
+            EventGroupID = 0;
+
+            Site = null;
+        }
+
         public void LoadEventGroupID()
         {
             String strQuery = $"SELECT EVENT_GROUP_ID FROM tb_event_group_device WHERE device_id = {DBIdx} AND event_type_id='003'";

@@ -34,6 +34,9 @@
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>SCWProxy.ico</ApplicationIcon>
+  </PropertyGroup>
   <ItemGroup>
     <Reference Include="BouncyCastle.Crypto, Version=1.8.3.0, Culture=neutral, PublicKeyToken=0e99375e54769942">
       <HintPath>..\packages\BouncyCastle.1.8.3.1\lib\BouncyCastle.Crypto.dll</HintPath>
@@ -145,11 +148,13 @@
       <DependentUpon>LoginWin.xaml</DependentUpon>
     </Compile>
     <Compile Include="Log\Logger.cs" />
+    <Compile Include="Model\AuthInfo.cs" />
     <Compile Include="Model\DeviceInfo.cs" />
     <Compile Include="Model\ServerInfo.cs" />
     <Compile Include="Model\SiteInfo.cs" />
-    <Compile Include="RelaySocket\AsyncRelayClientSocket.cs" />
-    <Compile Include="RelaySocket\AsyncRelayServerSocket.cs" />
+    <Compile Include="RelaySocket\AsyncClientSock.cs" />
+    <Compile Include="RelaySocket\AsyncPassnetClientSocket.cs" />
+    <Compile Include="RelaySocket\AsyncPassnetServerSocket.cs" />
     <Compile Include="RelaySocket\MyWebClient.cs">
       <SubType>Component</SubType>
     </Compile>

@@ -6,11 +6,15 @@ using System.Drawing.Imaging;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using log4net;
+using SCWSvr.Model;
 
 namespace SCWSvr.Utils
 {
     public class ImageUtils
     {
+        private static readonly ILog log = LogManager.GetLogger(typeof(ImageUtils));
+
         public static void SaveJpeg(string path, Bitmap img, long quality)
         {
             // Encoder parameter for image quality
@@ -48,6 +52,42 @@ namespace SCWSvr.Utils
             return (Image)(bmpCrop);
         }
 
+        public static bool CropImageFile(string orgPath, string destPath, Rectangle cropArea)
+        {
+            try
+            {
+                Image img = Image.FromFile(orgPath);
+                Image crop = CropImage(img, cropArea);
+                crop.Save(destPath, ImageFormat.Jpeg);
+            }
+            catch(Exception ex)
+            {
+                log.Error(ex.Message);
+                return false;
+            }
+
+            return true;
+        }
+
+        public static bool ScaleUpCropImageFile(string orgPath, string destPath, Rectangle cropArea)
+        {
+            try
+            {
+                Image img = Image.FromFile(orgPath);
+                Image crop = CropImage(img, cropArea);
+                Image resize = resizeImage(crop, new Size(crop.Width * 3 / 2, crop.Height * 3 / 2));
+                resize.Save(destPath, ImageFormat.Jpeg);
+            }
+            catch (Exception ex)
+            {
+                log.Error(ex.Message);
+                return false;
+            }
+
+            return true;
+        }
+
+
         public static Image resizeImage(Image imgToResize, Size size)
         {
             int sourceWidth = imgToResize.Width;
@@ -78,5 +118,58 @@ namespace SCWSvr.Utils
             return (Image)b;
         }
 
+        public static void DrawAllRectImage(string orgFile, string destFile, 
+            Dictionary<int, DetectInfo> DetectDic, Point linePt1, Point linePt2)
+        {
+            Image img = Image.FromFile(orgFile);
+            using (var g = Graphics.FromImage(img))
+            {
+                foreach (KeyValuePair<int, DetectInfo> k in DetectDic)
+                {
+                    DetectInfo detectInfo = k.Value;
+
+                    if (detectInfo.CarBoundary != null)
+                    {
+                        Pen DrawPen = new Pen(Color.Green, 2);
+
+                        if (detectInfo.IsIntrudeCar)
+                            DrawPen = new Pen(Color.Red, 2);
+
+                        g.DrawRectangle(DrawPen, detectInfo.CarBoundary.Value);
+                    }
+                }
+
+                Pen bluePen = new Pen(Color.Blue, 2);
+                g.DrawLine(bluePen, linePt1, linePt2);
+                
+            }
+
+            img.Save(destFile, ImageFormat.Jpeg);
+        }
+
+        public static void DrawImage(string orgFile, string destFile,
+            DetectInfo detectInfo, Point linePt1, Point linePt2)
+        {
+            Image img = Image.FromFile(orgFile);
+            using (var g = Graphics.FromImage(img))
+            {
+                if (detectInfo.CarBoundary != null)
+                {
+                    Pen DrawPen = new Pen(Color.Green, 2);
+
+                    if (detectInfo.IsIntrudeCar)
+                        DrawPen = new Pen(Color.Red, 2);
+
+                    g.DrawRectangle(DrawPen, detectInfo.CarBoundary.Value);
+                }
+
+                Pen bluePen = new Pen(Color.Blue, 2);
+                g.DrawLine(bluePen, linePt1, linePt2);
+            }
+
+            // 640 X 480으로  Resize
+            Image resize = resizeImage(img, new Size(752, 480));
+            resize.Save(destFile, ImageFormat.Jpeg);
+        }
     }
 }

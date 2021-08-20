@@ -34,7 +34,7 @@
         <!-- Windows Header Template -->
         <DataTemplate x:Key="WindowHeaderTemplate">
             <Grid>
-                <TextBlock Text="정지선 위반단속 프로그램(V1.0 - 202011)" FontSize="16" FontWeight="Heavy" VerticalAlignment="Center"/>
+                <TextBlock Text="정지선 위반단속 서버(V1.0 - 202011)" FontSize="16" FontWeight="Heavy" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
 
@@ -78,7 +78,7 @@
                                          Visibility="{Binding IsShowUserInfo}" VerticalAlignment="Center"/>
 
             <TextBlock VerticalAlignment="Center"
-                               Text="{Binding UserInfo.UserName}" 
+                               Text="{Binding UserInfo.UserID}" 
                                Visibility="{Binding IsShowUserInfo}"/>
             
             <telerik:RadButton Margin="5, 2" BorderThickness="0" 

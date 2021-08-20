@@ -28,7 +28,7 @@ namespace SCWSvr.Converter
                 case "006":
                     return "포스테크";
                 case "007":
-                    return "시범사업";
+                    return "라이브시큐";
                 case "008":
                     return "동양200만";
                 case "009":
@@ -51,6 +51,8 @@ namespace SCWSvr.Converter
                     return "대한계전";
                 case "018":
                     return "우담라이팅";
+                case "019":
+                    return "한국전기교통";
                 default:
                     return "unknown";
             }

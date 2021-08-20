@@ -15,6 +15,7 @@ namespace SCWProxy
     {
         Signal_Red = 0,
         Signal_Green = 1,
+        Signal_Unknown = 2,
     };
 
 
@@ -195,6 +196,8 @@ namespace SCWProxy
 
                             LoadSCWDeviceInfo(site);
 
+                            site.ConnectDev();
+
                             Sites.Add(site);
                         }
 
@@ -211,9 +214,15 @@ namespace SCWProxy
             }
         }
 
+        // device type code
+        // 008 : 음성안내보조장치
+        // 027 : 신호제어기
+        // 028 : 신호연계모듈
         public void LoadSCWDeviceInfo(SiteInfo site)
         {
-            String strQuery = $"SELECT * FROM tb_device_info WHERE site_id = '{site.SiteID}'";
+            // 신호 연계장치만 Load
+            String strQuery = $"SELECT * FROM tb_device_info WHERE site_id = '{site.SiteID}' ";// +
+                //$"AND (device_type_cd='008' OR device_type_cd='027' OR device_type_cd='028')";
 
             String strCon = GlobalVariable.Instance.DBInfo.GetConnectString();
 
@@ -266,7 +275,109 @@ namespace SCWProxy
             }
         }
 
+        public void InsertSiteInfo(SiteInfo s)
+        {
+            // DB에 사이트 정보 Insert 
+            InsertSiteToDB(s);
+
+            // DB 장치 정보 Insert
+            foreach(DeviceInfo dev in s.DeviceList)
+                InsertDevsToDB(dev);
+
+            Sites.Add(s);
+        }
+        public void DeleteSiteInfo(SiteInfo s)
+        {
+            DeleteSiteToDB(s);
+
+            Sites.Remove(s);
+
+        }
+
+        public bool InsertSiteToDB(SiteInfo s)
+        {
+            string strQuery = $"INSERT INTO tb_site_info (site_id, site_name, reg_user_id, reg_date_time, site_type_cd) " +
+                $"VALUES ('{s.SiteID}', '{s.SiteName}', 'SYSTEM', '{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}', '01');";
+
+            return (ExecuteQuery(strQuery) > 0);
+        }
+
+        public bool DeleteSiteToDB(SiteInfo s)
+        {
+            s.DisconnectDev();
+
+            foreach(DeviceInfo dev in s.DeviceList)
+            {
+                DeleteDevToDB(dev);
+            }
+
+            string strQuery = $"DELETE FROM tb_site_info WHERE site_id='{s.SiteID}'";
+
+            return (ExecuteQuery(strQuery) > 0);
+        }
+
+        public bool InsertDevsToDB(DeviceInfo dev)
+        {
+            string strQuery = $"INSERT INTO tb_device_info (site_id, device_type_cd, device_ip, device_port, company_cd, model_name, reg_user_id, reg_date_time) " +
+                $"VALUES ('{dev.SiteID}', '{dev.DevType}', '{dev.IP}', {dev.Port}, '{dev.Maker}', '{dev.Model}', 'SYSTEM', '{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}');";
+
+            strQuery += "SELECT max(device_id) FROM tb_device_info";
+            bool bRet = false;
+
+            try
+            {
+                string connStr = DBInfo.GetConnectString();
+
+                using (MySqlConnection conn = new MySqlConnection(connStr))
+                {
+                    conn.Open();
+                    MySqlCommand cmd = new MySqlCommand(@strQuery, conn);
+                    int idx = (int)cmd.ExecuteScalar();
+                    dev.DBIdx = idx;
+                    bRet = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error($"query ===> {strQuery} : {ex.Message}");
+                return false;
+            }
+            return bRet;
+        }
+
+        public bool DeleteDevToDB(DeviceInfo dev)
+        {
+            string strQuery = $"DELETE FROM tb_device_info WHERE device_id={dev.DBIdx}";
+
+            return (ExecuteQuery(strQuery) > 0);
+        }
         #endregion
+
+        #region [ Utils ]
+        public int ExecuteQuery(String strQuery)
+        {
+            int ret = 0;
+            try
+            {
+                string connStr = DBInfo.GetConnectString();
+
+                using (MySqlConnection conn = new MySqlConnection(connStr))
+                {
+                    conn.Open();
+                    MySqlCommand cmd = new MySqlCommand(@strQuery, conn);
+                    ret = cmd.ExecuteNonQuery();
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Error($"query ===> {strQuery} : {ex.Message}");
+                return 0;
+            }
+
+            return ret;
+        }
+        #endregion
+
     }
 
     public static class ExtensionClass
