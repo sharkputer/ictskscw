@@ -129,8 +129,17 @@ namespace SCWSvr.LPR
                 LPRData lpr = new LPRData();
                 lpr.LPRRect = new Rectangle(nL, nT, (nR - nL), (nB - nT));
                 lpr.LPRResult = GetResultString(nRes);
-                lpr.CarNum = new string(pNums);
-                lpr.CarNum = lpr.CarNum.Replace("\0", "");
+
+                if (nRes != 0)
+                {
+                    lpr.CarNum = new string(pNums);
+                    lpr.CarNum = lpr.CarNum.Replace("\0", "");
+                }
+                else
+                {
+                    // default car num
+                    lpr.CarNum = "XX가XXXX";
+                }
                 lpr.CarType = GetCarType(lpr.CarNum);
                 lpr.SpentTime = dSpent;
 

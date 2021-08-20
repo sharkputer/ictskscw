@@ -16,11 +16,13 @@ using Telerik.Windows.Controls;
 using log4net;
 using SCWProxy.Model;
 using IctSkCommon;
+using MySql.Data.MySqlClient;
 
 namespace SCWProxy
 {
     public class LoginWinModel : Notifier
     {
+  
         private static readonly ILog log = LogManager.GetLogger(typeof(LoginWinModel));
 
         private String _UserID;
@@ -37,6 +39,8 @@ namespace SCWProxy
             get { return _LoginMsg; }
         }
 
+        public AuthInfo UserInfo { set; get; }
+
         public RelayCommand<LoginWin> OkCommand { set; get; }
         public RelayCommand<LoginWin> CancelCommand { set; get; }
 
@@ -49,16 +53,45 @@ namespace SCWProxy
 
         public AuthInfo IsLogin(String userID, String userPwd)
         {
-            if (userID == "admin" && userPwd == "********")
+            string strQuery = $"SELECT * FROM tb_user_info WHERE user_id='{userID}' AND user_pwd='{userPwd}'";
+
+            String strCon = GlobalVariable.Instance.DBInfo.GetConnectString();
+
+            AuthInfo authInfo = null;
+
+            try
             {
-                return new AuthInfo()
+                using (MySqlConnection conn = new MySqlConnection(strCon))
                 {
-                    UserName = "admin",
-                    UserPwd = "********"
-                };
+                    conn.Open();
+
+                    if (conn.State == System.Data.ConnectionState.Open)
+                    {
+                        MySqlCommand cmd = new MySqlCommand(strQuery, conn);
+                        MySqlDataReader reader = cmd.ExecuteReader();
+
+                        if (reader.Read())
+                        {
+                            authInfo = new AuthInfo();
+                            authInfo.UserID = userID;
+                            authInfo.UserPwd = userPwd;
+                            authInfo.AuthToken = reader["auth_token"].ToString();
+                            authInfo.Priv = (AuthPriv)reader["auth_no"].ToInt();
+                        }
+
+                        reader.Close();
+
+                        conn.Close();
+                    }
+                }
             }
-            else
+            catch (Exception ex)
+            {
+                log.Error($"DB exception ==> {ex.Message}");
                 return null;
+            }
+
+            return authInfo;
         }
 
         public void OnOK(LoginWin loginWin)
@@ -81,6 +114,8 @@ namespace SCWProxy
                 LoginMsg = "id 또는 password 가 잘못되었습니다. 다시 확인 해 주십시요";
                 return;
             }
+
+            UserInfo = authInfo;
 
             loginWin.DialogResult = true;
 

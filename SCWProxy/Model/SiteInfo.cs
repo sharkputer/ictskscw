@@ -12,6 +12,7 @@ using SCWProxy.RelaySocket;
 using log4net;
 using MySql.Data.MySqlClient;
 using IctSkCommon;
+using System.Windows.Threading;
 
 namespace SCWProxy.Model
 {
@@ -33,7 +34,12 @@ namespace SCWProxy.Model
 
         public String Title { set; get; }
 
-        public SCWProxy.SignalColor SigColor { set; get; }
+        private SignalColor _SigColor;
+        public SignalColor SigColor
+        {
+            set { _SigColor = value; OnPropertyChanged("SigColor"); }
+            get { return _SigColor; }
+        }
 
         private String _OperMsg;
         public String OperMsg
@@ -55,6 +61,7 @@ namespace SCWProxy.Model
             OperMsg = "준비중입니다.";
 
             //IconSource = "/SCWProxy;component/images/folder_32x32.png";
+            SigColor = SignalColor.Signal_Unknown;
 
             DeviceList = new ObservableCollection<DeviceInfo>();
         }
@@ -111,7 +118,7 @@ namespace SCWProxy.Model
             if (SigColor == color)
                 return;
 
-            OperMsg = $"신호변경 {SigColor} => {color}";
+            OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}";
 
             SigColor = color;
 
@@ -134,6 +141,17 @@ namespace SCWProxy.Model
             String strSendData = MakeSignalData(color);
 
             // SCWSrv에 데이터 전달
+            SendSCWSrv(strSendData);
+
+            // 쿠도 모듈에 데이터 전달
+            SendCudoModule(strSendData);
+
+        }
+
+        public async void SendSCWSrv(string strSendData)
+        {
+            log.Debug($"[{SiteID}] - 정지선 위반 단속서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
+
             ServerInfo ScwSvr = GlobalVariable.Instance.SCWServer;
 
             String url = $"http://{ScwSvr.IP}:{ScwSvr.Port}/signallight/setColor.req";
@@ -141,14 +159,16 @@ namespace SCWProxy.Model
 
             if (strScwSvrRet == "")
                 log.Error($"[{SiteName}]" + strScwSvrRet + " " + url);
+        }
 
-            // 쿠도 모듈에 데이터 전달
+        public async void SendCudoModule(string strSendData)
+        {
             ServerInfo CudoSvr = GlobalVariable.Instance.CudoIntellivixModule;
-            url = $"http://{CudoSvr.IP}:{CudoSvr.Port}/signallight/setColor.req";
-            String strCudoRet = await SendJsonData(url, strSendData);
+            string url1 = $"http://{CudoSvr.IP}:{CudoSvr.Port}/signallight/setColor.req";
+            String strCudoRet = await SendJsonData(url1, strSendData);
 
-            if(strCudoRet == "")
-                log.Error($"[{SiteName}]" + strCudoRet + " " +  url);
+            if (strCudoRet == "")
+                log.Error($"[{SiteName}]" + strCudoRet + " " + url1);
         }
 
         public int UnauthorizedCrossing(String strIP)
@@ -195,5 +215,187 @@ namespace SCWProxy.Model
 
             return nRet;
         }
+
+        #region [ 신호제어기 / 신호연계 모듈 연결을 위한 부분 ]
+        private AsyncClientSock SignalSocket = null;
+        private DispatcherTimer SendTimer = new DispatcherTimer();
+        private DeviceInfo CurSelDevice = null;
+
+        public void ConnectDev()
+        {
+            foreach(DeviceInfo dev in DeviceList)
+            {
+                // 신호제어기/신호연계모듈은 별도로 접속한다.
+                if(dev.DevType == "027" || dev.DevType == "028")
+                {
+                    DisconnectDev();
+
+                    SignalSocket = new AsyncClientSock(dev.IP, Convert.ToInt32(dev.Port));
+                    SignalSocket.OnDisconnect += Sock_OnDisconnect;
+                    SignalSocket.OnConnect += Sock_OnConnect;
+                    SignalSocket.OnReceive += Sock_OnReceive;
+                    SignalSocket.OnSend += Sock_OnSend;
+                    
+                    SignalSocket.Connect();
+
+                    CurSelDevice = dev;
+                    break;
+                }
+            }
+        }
+
+        private void Sock_OnSend(AsyncClientSock sender, int bytesSent)
+        {
+
+        }
+
+        private void Sock_OnReceive(AsyncClientSock sender, byte[] receiveData, int nLen)
+        {
+            string hex = BitConverter.ToString(receiveData).Replace("-", " ");
+
+            if (receiveData[0] == 0x54)
+            {
+                // 비원 이미지 처리
+                hex = Encoding.Default.GetString(receiveData);
+
+                string [] sp = hex.Split(new string[] { "=" }, StringSplitOptions.RemoveEmptyEntries);
+                if(sp.Length > 1)
+                {
+                    string signal = sp[1];
+                    if(signal[0] =='1')
+                    {
+                        // 적색
+                        SignalChange(SignalColor.Signal_Red);
+                    }
+                    else if(signal[3] == '1')
+                    {
+                        // 녹색
+                        SignalChange(SignalColor.Signal_Green);
+                    }
+                }
+            }
+            else if(receiveData[0] == 0x7E && receiveData[1] == 0x7E)
+            {
+                // 한국 전기 교통 신호제어기 처리
+                if(receiveData[5] == 0x10)
+                {
+                    // 적색
+                    SignalChange(SignalColor.Signal_Red);
+                }
+                else
+                {
+                    // 녹색
+                    SignalChange(SignalColor.Signal_Green);
+                }
+            }
+
+            System.Diagnostics.Debug.WriteLine("Recv Data =>" + hex);
+
+            //GlobalVariable.Instance.AppendString("Recv Data =>" + hex);
+        }
+
+        private void Sock_OnConnect(AsyncClientSock sender, bool connected)
+        {
+            //GlobalVariable.Instance.AppendString($"[{IP}:{Port}]의 접속에 {(connected ? "성공" : "실패")} 했습니다.");
+
+            OperMsg = ($"[{CurSelDevice.IP}:{CurSelDevice.Port}]의 접속에 {(connected ? "성공" : "실패")} 했습니다.");
+
+            if (connected && (CurSelDevice.DevType == "027" || CurSelDevice.DevType == "028")) 
+            {
+                // 신호제어기 일때만 전송 타이머를 시작한다.
+                SendTimer.Interval = TimeSpan.FromMilliseconds(200);
+                SendTimer.Tick += SendTimer_Tick;
+                SendTimer.Start();
+            }
+        }
+
+        private void SendTimer_Tick(object sender, EventArgs e)
+        {
+            SendTimer.Stop();
+            SendData(0, 0);
+            SendTimer.Start();
+        }
+
+        int extend_selection = 0;
+        int extend_time = 0;
+
+        void SendData(int ex_sel, int ex_time)
+        {
+            if (SignalSocket.Connected)
+            {
+                byte[] Send_Data = new byte[11];
+
+                Send_Data[0] = 0x7E;
+                Send_Data[1] = 0x7E;
+                Send_Data[2] = 8;
+                Send_Data[3] = 0x01;
+                Send_Data[4] = 0x11;
+
+                extend_selection = ex_sel;
+                if (extend_selection == 0)
+                {
+                    Send_Data[5] = 0x00;
+                }
+                else if (extend_selection == 1)
+                {
+                    Send_Data[5] = 0x10;
+                }
+
+                extend_time = ex_time;
+                Send_Data[6] = (byte)extend_time;
+
+                Send_Data[7] = 0x11;
+                Send_Data[8] = 0x00; //에러코드
+
+                byte LRC = 0x00;
+
+                for (int i = 2; i < 9; i++)
+                {
+                    LRC ^= Send_Data[i];
+                }
+
+
+                Send_Data[9] = LRC;
+
+                Send_Data[10] = 0x7F;
+
+                string str = "";
+                for (int i = 0; i < Send_Data.Length; i++)
+                {
+                    str += string.Format("{0:x2} ", Send_Data[i]);
+                }
+
+                //LogWrite("시리얼 Send : " + str);
+                SignalSocket.SendData(Send_Data, Send_Data.Length);
+            }
+            else
+            {
+                //GlobalVariable.Instance.AppendString("소켓 연결이 올바르지 않습니다.");
+                System.Diagnostics.Debug.WriteLine("소켓 연결이 올바르지 않습니다.");
+            }
+        }
+
+        private void Sock_OnDisconnect(AsyncClientSock sender)
+        {
+            OperMsg = ($"[{SiteName}]의 접속이 종료 되었습니다.");            
+        }
+
+        public void DisconnectDev()
+        {
+            SendTimer.Stop();
+
+            if (SignalSocket != null && SignalSocket.Connected)
+            {
+                SignalSocket.OnDisconnect -= Sock_OnDisconnect;
+                SignalSocket.OnConnect -= Sock_OnConnect;
+                SignalSocket.OnReceive -= Sock_OnReceive;
+                SignalSocket.OnSend -= Sock_OnSend;
+
+                SignalSocket.Close();
+            }
+
+        }
+
+        #endregion
     }
 }

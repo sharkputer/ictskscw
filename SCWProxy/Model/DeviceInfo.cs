@@ -37,6 +37,7 @@ namespace SCWProxy.Model
             get { return DevName + $"({IP} - {DevType})"; }
         }
 
+
         public void LoadEventGroupID()
         {
             String strQuery = $"SELECT EVENT_GROUP_ID FROM tb_event_group_device WHERE device_id = {DBIdx} AND event_type_id='003'";

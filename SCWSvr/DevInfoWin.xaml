@@ -5,9 +5,10 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:telerik="http://schemas.telerik.com/2008/xaml/presentation"
         xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"                   
-        xmlns:local="clr-namespace:SCWSvr"        
+        xmlns:local="clr-namespace:SCWSvr"
+        xmlns:conv="clr-namespace:SCWSvr.Converter"
         mc:Ignorable="d"
-        x:Name="SiteWin"
+        x:Name="devInfoWin"
         WindowStartupLocation="CenterOwner"
         HideMaximizeButton="True"
         HideMinimizeButton="True"
@@ -17,6 +18,10 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
+
+        <conv:DeviceTypeConverter x:Key="devConv" />
+        <conv:MakerConverter x:Key="makerConv" />
+        
     </telerik:RadWindow.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -42,24 +47,36 @@
         <TextBlock Grid.Row="6" Grid.Column="0" Margin="5" Text="제조사 :" />
 
         <telerik:RadComboBox Grid.Row="0" Grid.Column="1"  Margin="2"
-                             ItemsSource="{Binding CarLaneNums}" 
-                             SelectedItem="{Binding Site.LaneCount}"/>
+                             ItemsSource="{Binding DevTypes}" 
+                             SelectedItem="{Binding DevInfo.DevType}">
+            <telerik:RadComboBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding ., Converter={StaticResource ResourceKey=devConv}}" />
+                </DataTemplate>
+            </telerik:RadComboBox.ItemTemplate>
+        </telerik:RadComboBox>
+
+        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding DevInfo.DevName}" Margin="2"/>
+        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DevInfo.IP}" Margin="2"/>
         
-        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Site.SiteID}" Margin="2"/>
-        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Site.SiteName}" Margin="2"/>
-        
-        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Site.SiteDesc}" Margin="2"/>
-        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Site.SiteDesc}" Margin="2"/>
-        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Site.SiteDesc}" Margin="2"/>
+        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding DevInfo.Port}" Margin="2"/>
+        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding DevInfo.UserID}" Margin="2"/>
+        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding DevInfo.UserPwd}" Margin="2"/>
 
         <telerik:RadComboBox Grid.Row="6" Grid.Column="1"  Margin="2"
-                             ItemsSource="{Binding CarLaneNums}" 
-                             SelectedItem="{Binding Site.LaneCount}"/>
-        
+                             ItemsSource="{Binding DevMakers}" 
+                             SelectedItem="{Binding DevInfo.Maker}">
+            <telerik:RadComboBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding .,Converter={StaticResource ResourceKey=makerConv}}" />
+                </DataTemplate>
+            </telerik:RadComboBox.ItemTemplate>
+        </telerik:RadComboBox>
+
         <StackPanel Grid.Row="7" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right"
                     Height="40">
             <telerik:RadButton Content="OK" Command="{Binding OKCommand}" Width="80" Margin="5"
-                               CommandParameter="{Binding ElementName=SiteWin}"
+                               CommandParameter="{Binding ElementName=devInfoWin}"
                                IsDefault="True"/>
             <telerik:RadButton Content="Cancel" Width="80" Margin="5"
                                IsCancel="True"/>

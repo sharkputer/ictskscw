@@ -51,6 +51,13 @@ namespace SCWProxy
             get { return _SiteDesc; }
             set { _SiteDesc = value; OnPropertyChanged("SiteDesc"); }
         }
+
+        private string _DevIP;
+        public string DevIP
+        {
+            get { return _DevIP; }
+            set { _DevIP = value; OnPropertyChanged("DevIP"); }
+        }
         #endregion
 
         #region [ Event ]

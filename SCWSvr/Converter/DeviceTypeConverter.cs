@@ -64,7 +64,13 @@ namespace SCWSvr.Converter
                 case "024":
                     return "횡단보도대기영역검지카메라";
                 case "025":
+                    return "무비라이트";
+                case "026":
                     return "레이더";
+                case "027":
+                    return "신호제어기";
+                case "028":
+                    return "신호연계모듈";
                 default:
                     return "unknown";                    
             }

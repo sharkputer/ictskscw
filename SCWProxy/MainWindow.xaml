@@ -13,7 +13,7 @@
                    Width="1024" Height="800" 
                    navigation:RadWindowInteropHelper.ShowInTaskbar="True"
                    x:Name="MainWin"
-                   Header="스마트 횡단보도 연계 모듈 V1.0"
+                   Header="교통신호 연계 서버 V1.0"
                     BorderThickness="2"
                    BorderBrush="#416097">
     <telerik:RadWindow.Resources>
@@ -36,7 +36,7 @@
         <!-- Windows Header Template -->
         <DataTemplate x:Key="WindowHeaderTemplate">
             <Grid VerticalAlignment="Center">
-                <TextBlock Text="스마트 횡단보도 연계 모듈 (V1.0 - 202011)" FontSize="16" FontWeight="Heavy" VerticalAlignment="Center"/>
+                <TextBlock Text="교통신호 연계 서버 (V1.0 - 202011)" FontSize="16" FontWeight="Heavy" VerticalAlignment="Center"/>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 
@@ -57,7 +57,7 @@
                     </telerik:RadButton>
 
                     <TextBlock VerticalAlignment="Center"
-                               Text="{Binding ElementName=MainWin, Path=DataContext.UserInfo.UserName}" 
+                               Text="{Binding ElementName=MainWin, Path=DataContext.UserInfo.UserID}" 
                                Visibility="{Binding ElementName=MainWin, Path=DataContext.IsShowUserInfo}"/>
 
                     <telerik:RadButton Margin="5, 2" BorderThickness="0" 

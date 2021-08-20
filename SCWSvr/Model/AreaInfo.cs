@@ -44,8 +44,8 @@ namespace SCWSvr.Model
                 ID = LaneID,
                 LT = Pt1,
                 RT = Pt2,
-                LB = Pt3,
-                RB = Pt4
+                RB = Pt3,
+                LB = Pt4
             };
         }
     }

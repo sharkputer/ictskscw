@@ -6,12 +6,14 @@
          xmlns:telerik="http://schemas.telerik.com/2008/xaml/presentation"
         xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"                   
         xmlns:local="clr-namespace:SCWSvr"        
+        xmlns:panel="clr-namespace:SCWSvr.Panel"
         mc:Ignorable="d"
         x:Name="setRgnWin"
         WindowStartupLocation="CenterOwner"
         HideMaximizeButton="True"
         HideMinimizeButton="True"
-        Header="[영역 설정]" Height="650" Width="660">
+        ResizeMode="NoResize"
+        Header="[영역 설정]" Height="670" Width="700">
     <telerik:RadWindow.Resources>
         
         <Style TargetType="TextBlock">
@@ -36,8 +38,8 @@
                                  SelectedItem="{Binding SelectedSite}"/>
         </StackPanel>
 
-        <Border Grid.Row="1" BorderBrush="Black" BorderThickness="1" Margin="5, 0">
-            <Image  />
+        <Border Grid.Row="1" BorderBrush="Black" BorderThickness="1" Margin="5, 0" Width="646" Height="486">
+            <panel:VideoViewer x:Name="Viewer" />
         </Border>
         
 

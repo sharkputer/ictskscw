@@ -14,7 +14,7 @@ namespace SCWSvr.Model
         // 차선 정보
         public int LaneID { set; get; }
         // 검출 차량 Boundary
-        public Rectangle CarBoundary { set; get; }
+        public Rectangle? CarBoundary { set; get; }
 
         // 변경 Flag
         public bool IsChange { set; get; }
@@ -55,7 +55,7 @@ namespace SCWSvr.Model
 
             LPRImageFilename = "";
             BackImageFilename = "";
-
+            CarBoundary = null;
             LPRResult = null;
 
             IsChange = false;
