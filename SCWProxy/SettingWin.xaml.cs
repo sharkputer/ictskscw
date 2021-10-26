@@ -76,6 +76,13 @@ namespace SCWProxy
                         dev.Port = 100;
                         dev.DevType = "028";
                     }
+                    else if(GlobalVariable.Instance.IsUseExtend)
+                    {
+                        dev.Maker = "001";
+                        dev.Model = "KETC";
+                        dev.Port = 4470;
+                        dev.DevType = "027";
+                    }
                     else
                     {
                         dev.Maker = "001";
