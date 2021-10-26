@@ -147,7 +147,6 @@
     <Compile Include="LoginWin.xaml.cs">
       <DependentUpon>LoginWin.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Log\Logger.cs" />
     <Compile Include="Model\AuthInfo.cs" />
     <Compile Include="Model\DeviceInfo.cs" />
     <Compile Include="Model\ServerInfo.cs" />
@@ -240,6 +239,7 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Controls\" />
+    <Folder Include="Log\" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="SCWProxy.ico" />
