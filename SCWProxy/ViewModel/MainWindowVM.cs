@@ -248,7 +248,7 @@ namespace SCWProxy.ViewModel
             int port = 9300;
 
             WebServer = new Server(IctSkCommon.Utils.IctSkUtils.GetMyIP(), port, false, HomeIndex);
-            WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/reqExtend(.*)$"), ReqExtendSignal);
+            WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqExtend(.*)$"), ReqExtendSignal);
             WebServer.Start();
 
         }
