@@ -53,6 +53,9 @@ namespace SCWProxy
 
         public ServerInfo CudoIntellivixModule { set; get; }
         public ServerInfo SCWServer { set; get; }
+        public ServerInfo ExtendDetectServer { get; set;  }
+
+        public bool IsUseExtend { get; set; } = false;
         #endregion
 
         private GlobalVariable()
@@ -71,6 +74,14 @@ namespace SCWProxy
             LoadAuthInfo();
 
             LoadServerInfo();
+
+            LoadSystemInfo();
+        }
+
+        private void LoadSystemInfo()
+        {
+            try { IsUseExtend = bool.Parse((AppConfiguration.GetAppConfig("IsUseExtend") == null ? "False" : AppConfiguration.GetAppConfig("IsUseExtend"))); }
+            catch { IsUseExtend = false; }
         }
 
         /*
@@ -157,10 +168,21 @@ namespace SCWProxy
 
             if (SCWServer == null)
             {
-                // Default Cudo Info
+                // Default SCWServer Info
                 SCWServer = new ServerInfo();
                 SCWServer.IP = "127.0.0.1";
                 SCWServer.Port = 9874;
+            }
+
+            string ExtendDetectSvrId = (AppConfiguration.GetAppConfig("ExtendDetectSvr") == null ? "0" : AppConfiguration.GetAppConfig("ExtendDetectSvr"));
+            ExtendDetectServer = GetServerInfo(ExtendDetectSvrId);
+
+            if (ExtendDetectServer == null)
+            {
+                // Default ExtendDetectServer Info
+                ExtendDetectServer = new ServerInfo();
+                ExtendDetectServer.IP = "127.0.0.1";
+                ExtendDetectServer.Port = 9874;
             }
         }
 

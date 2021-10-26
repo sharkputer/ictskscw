@@ -1,5 +1,7 @@
 ﻿using IctSkCommon;
+using IctSkCommon.Utils;
 using MySql.Data.MySqlClient;
+using Newtonsoft.Json.Linq;
 using SCWProxy.Model;
 using SCWProxy.RelaySocket;
 using System;
@@ -7,9 +9,11 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using Telerik.Windows.Controls;
+using WatsonWebserver;
 
 namespace SCWProxy.ViewModel
 {
@@ -102,13 +106,27 @@ namespace SCWProxy.ViewModel
             settingWin.Owner = mainWin;
             settingWin.ShowDialog();
         }
+
+        string _TitleName;
+        public string TitleName
+        {
+            get { return _TitleName; }
+            set { _TitleName = value; OnPropertyChanged("TitleName"); }
+        }
+
+        bool _IsExtendMode = false;
+        public bool IsExtendMode
+        {
+            get { return _IsExtendMode; }
+            set { _IsExtendMode = value; OnPropertyChanged("IsExtendMode"); }
+        }
+
         #endregion
 
 
         public MainWindowVM()
         {
             Sites = GlobalVariable.Instance.Sites;
-            CreateServer();
 
             IsLogin = false;
 
@@ -117,7 +135,38 @@ namespace SCWProxy.ViewModel
                 UserID = "admin",
                 UserPwd = "********"
             };
+
+            InitMode();
         }
+
+        void InitMode()
+        {
+            if (GlobalVariable.Instance.IsUseExtend)
+            {
+                InitExtend();
+            }
+            else
+            {
+                InitNormal();
+            }
+        }
+
+        #region [ Mode ]
+
+        void InitNormal()
+        {
+            TitleName = "교통신호 연계 서버 (V1.0 - 202011)";
+            CreateServer();
+        }
+
+        void InitExtend()
+        {
+            IsExtendMode = true;
+            TitleName = "신호제어기 연동 모듈";
+            CreateWebServer();
+        }
+
+        #endregion
 
 
         #region [ MainServer ]
@@ -145,9 +194,79 @@ namespace SCWProxy.ViewModel
 
         #endregion
 
+        #region [ WebServer ]
+
+        Server WebServer = null;
+
+        static async Task HomeIndex(HttpContext ctx)
+        {
+            ctx.Response.StatusCode = 200;
+            ctx.Response.StatusDescription = "OK";
+            await ctx.Response.Send("IctSKSCWProxy ExtendSignalServer is running !!!!");
+        }
+
+        static async Task ReqExtendSignal(HttpContext ctx)
+        {
+            try
+            {
+                string ReqStr = ctx.Request.DataAsString;
+
+                JObject ReqJson = JObject.Parse(ReqStr);
+
+                string SiteId = ReqJson["Site_Id"].ToString();
+                string TimeExtend = ReqJson["Time_Extend"].ToString();
+                string Time = ReqJson["Time"].ToString();
+
+                SiteInfo site = GlobalVariable.Instance.Sites.Where(x => x.SiteID == SiteId).First();
+
+                if (site != null &&
+                    site.SiteID != "")
+                {
+                    site.extend_selection = TimeExtend == "1" ? 1 : 0;
+                    site.extend_time = int.Parse(Time);
+                }
+            }
+            catch(Exception ex)
+            {
+                LogFile.WriteLog($"ReqExtendSignal() Error -> {ex.Message},\nStackTrace\n{ex.StackTrace}", "WebServer");
+            }
+            finally
+            {
+                JObject Resp = new JObject();
+                Resp["result_code"] = "0";
+                Resp["result_desc"] = "success";
+
+                ctx.Response.StatusCode = 200;
+                ctx.Response.StatusDescription = "OK";
+                await ctx.Response.Send(Resp.ToString());
+            }
+        }
+
+        public void CreateWebServer()
+        {
+            //int port = AppConfiguration.GetAppConfig("ExtendWebServerPort") == null ? 9400 : int.Parse(AppConfiguration.GetAppConfig("ExtendWebServerPort"));
+            int port = 9300;
+
+            WebServer = new Server(IctSkCommon.Utils.IctSkUtils.GetMyIP(), port, false, HomeIndex);
+            WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/reqExtend(.*)$"), ReqExtendSignal);
+            WebServer.Start();
+
+        }
+
+        public void DestroyWebServer()
+        {
+            if(WebServer != null)
+            {
+                WebServer.Stop();
+            }
+        }
+
+        #endregion
+
         public void Dispose()
         {
             DestroyServer();
+            DestroyWebServer();
         }
     }
 }
