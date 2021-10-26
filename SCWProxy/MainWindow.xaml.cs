@@ -39,6 +39,8 @@ namespace SCWProxy
 
             this.DataContext = Model;
 
+            
+
         }
 
         private void InitFont()

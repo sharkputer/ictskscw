@@ -36,7 +36,7 @@
         <!-- Windows Header Template -->
         <DataTemplate x:Key="WindowHeaderTemplate">
             <Grid VerticalAlignment="Center">
-                <TextBlock Text="교통신호 연계 서버 (V1.0 - 202011)" FontSize="16" FontWeight="Heavy" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding ElementName=MainWin, Path=DataContext.TitleName}" FontSize="16" FontWeight="Heavy" VerticalAlignment="Center"/>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
 
@@ -84,7 +84,8 @@
                              AutoGenerateColumns="False" 
                              IsReadOnly="True"
                              ItemsSource="{Binding Sites}"
-                             SelectedItem="{Binding SelectedSite}" >
+                             SelectedItem="{Binding SelectedSite}" 
+                             >
             <telerik:RadGridView.Columns>
                 <telerik:GridViewImageColumn Header="상태"  
                                              DataMemberBinding="{Binding SigColor, Converter={StaticResource SigColor2Img}}"
@@ -97,11 +98,32 @@
                                             HeaderTextAlignment="Center"
                                             IsReadOnly="True"
                                             Width="300"/>
-                <telerik:GridViewDataColumn Header="상태"  
+                <telerik:GridViewDataColumn Header="신호 상태"  
                                             DataMemberBinding="{Binding OperMsg}" 
                                             HeaderTextAlignment="Center"
                                             IsReadOnly="True"
                                             Width="*"/>
+                <telerik:GridViewDataColumn Header="남은 시간"  
+                                            DataMemberBinding="{Binding RemainingTime}" 
+                                            HeaderTextAlignment="Center"
+                                            TextAlignment="Center"
+                                            IsReadOnly="True"
+                                            Width="100"
+                                            IsVisible="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}"/>
+                <telerik:GridViewDataColumn Header="점멸 상태"  
+                                            DataMemberBinding="{Binding IsFlash}" 
+                                            HeaderTextAlignment="Center"
+                                            TextAlignment="Center"
+                                            IsReadOnly="True"
+                                            Width="100"
+                                            IsVisible="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}"/>
+                <telerik:GridViewDataColumn Header="연장 상태"  
+                                            DataMemberBinding="{Binding IsExtend}" 
+                                            HeaderTextAlignment="Center"
+                                            TextAlignment="Center"
+                                            IsReadOnly="True"
+                                            Width="100"
+                                            IsVisible="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}"/>
             </telerik:RadGridView.Columns>
         </telerik:RadGridView>
         

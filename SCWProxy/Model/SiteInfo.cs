@@ -48,6 +48,27 @@ namespace SCWProxy.Model
             get { return _OperMsg; }
         }
 
+        private String _RemainingTime;
+        public String RemainingTime
+        {
+            set { _RemainingTime = value; OnPropertyChanged("RemainingTime"); }
+            get { return _RemainingTime; }
+        }
+
+        private String _IsFlash;
+        public String IsFlash
+        {
+            set { _IsFlash = value; OnPropertyChanged("IsFlash"); }
+            get { return _IsFlash; }
+        }
+
+        private String _IsExtend;
+        public String IsExtend
+        {
+            set { _IsExtend = value; OnPropertyChanged("IsExtend"); }
+            get { return _IsExtend; }
+        }
+
         public ObservableCollection<DeviceInfo> DeviceList { set; get; }
 
         public SiteInfo()
@@ -87,7 +108,19 @@ namespace SCWProxy.Model
 
             return obj.ToString(Newtonsoft.Json.Formatting.Indented);
         }
-        
+
+        public String MakeSignalData(SignalColor color, bool isflash, bool isextend, int remainingtime)
+        {
+            JObject obj = new JObject();
+
+            obj["Traffic_Status"] = color == SignalColor.Signal_Green ? "0" : "1";
+            obj["Time_Remain"] = remainingtime.ToString();
+            obj["Traffic_Flash_Status"] = isflash ? "1" : "0";
+            obj["Traffic_Extend_Status"] = isextend ? "1" : "0";
+
+            return obj.ToString(Newtonsoft.Json.Formatting.Indented);
+        }
+
         public async Task<String> SendJsonData(String uri, String jsonData)
         {
             String ret = "";
@@ -145,7 +178,38 @@ namespace SCWProxy.Model
 
             // 쿠도 모듈에 데이터 전달
             SendCudoModule(strSendData);
+        }
 
+        public async void SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime)
+        {
+
+            if (color == SignalColor.Signal_Red)
+            {
+                OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}";
+                RemainingTime = "";
+                IsFlash = "";
+                IsExtend = "";
+
+                extend_selection = 0;
+                extend_time = 0;
+            }
+            else if (color == SignalColor.Signal_Green)
+            {
+                OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}";
+                RemainingTime = $"{remainingtime.ToString()}초";
+                IsFlash = isflash ? "O" : "X";
+                IsExtend = isextend ? "O" : "X";
+            }
+
+            SigColor = color;
+            prvisflash = isflash;
+            prvisextend = isextend;
+            prvremainingtime = remainingtime;
+
+            String strSendData = MakeSignalData(color, isflash, isextend, remainingtime);
+
+            // 신호 연장 인식 서버에 데이터 전달
+            SendExtendDetectServer(strSendData);
         }
 
         public async void SendSCWSrv(string strSendData)
@@ -169,6 +233,18 @@ namespace SCWProxy.Model
 
             if (strCudoRet == "")
                 log.Error($"[{SiteName}]" + strCudoRet + " " + url1);
+        }
+
+        public async void SendExtendDetectServer(string strSendData)
+        {
+            log.Debug($"[{SiteID}] - 신호 연장 인식 서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
+
+            ServerInfo ExtendDetectSvr = GlobalVariable.Instance.ExtendDetectServer;
+            string url1 = $"http://{ExtendDetectSvr.IP}:{ExtendDetectSvr.Port}/";
+            String strExtendDetectSvrRet = await SendJsonData(url1, strSendData);
+
+            if (strExtendDetectSvrRet == "")
+                log.Error($"[{SiteName}]" + strExtendDetectSvrRet + " " + url1);
         }
 
         public int UnauthorizedCrossing(String strIP)
@@ -220,6 +296,8 @@ namespace SCWProxy.Model
         private AsyncClientSock SignalSocket = null;
         private DispatcherTimer SendTimer = new DispatcherTimer();
         private DeviceInfo CurSelDevice = null;
+        bool prvisflash = false, prvisextend = false;
+        int prvremainingtime = 0;
 
         public void ConnectDev()
         {
@@ -246,7 +324,7 @@ namespace SCWProxy.Model
 
         private void Sock_OnSend(AsyncClientSock sender, int bytesSent)
         {
-
+            
         }
 
         private void Sock_OnReceive(AsyncClientSock sender, byte[] receiveData, int nLen)
@@ -277,16 +355,19 @@ namespace SCWProxy.Model
             else if(receiveData[0] == 0x7E && receiveData[1] == 0x7E)
             {
                 // 한국 전기 교통 신호제어기 처리
-                if(receiveData[5] == 0x10)
+                SignalColor color = receiveData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
+                bool isflash = receiveData[7] == 0x10 ? true : false;
+                bool isextend = receiveData[8] == 0x10 ? true : false;
+                int remainingtime = receiveData[6];
+
+                if (color != SigColor ||
+                    isflash != prvisflash ||
+                    isextend != prvisextend ||
+                    remainingtime != prvremainingtime)
                 {
-                    // 적색
-                    SignalChange(SignalColor.Signal_Red);
+                    SignalChange(color, isflash, isextend, remainingtime);
                 }
-                else
-                {
-                    // 녹색
-                    SignalChange(SignalColor.Signal_Green);
-                }
+
             }
 
             System.Diagnostics.Debug.WriteLine("Recv Data =>" + hex);
@@ -312,12 +393,12 @@ namespace SCWProxy.Model
         private void SendTimer_Tick(object sender, EventArgs e)
         {
             SendTimer.Stop();
-            SendData(0, 0);
+            SendData(extend_selection, extend_time);
             SendTimer.Start();
         }
 
-        int extend_selection = 0;
-        int extend_time = 0;
+        public int extend_selection = 0;
+        public int extend_time = 0;
 
         void SendData(int ex_sel, int ex_time)
         {
