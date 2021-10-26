@@ -13,6 +13,7 @@ using log4net;
 using MySql.Data.MySqlClient;
 using IctSkCommon;
 using System.Windows.Threading;
+using IctSkCommon.Utils;
 
 namespace SCWProxy.Model
 {
@@ -137,7 +138,7 @@ namespace SCWProxy.Model
             }
             catch(Exception ex)
             {
-                log.Error($"[SendJsonData] uri={uri} => {ex.Message}");
+                LogFile.WriteLog($"[SendJsonData] uri={uri} => {ex.Message}");
                 return "";
             }
             
@@ -167,7 +168,7 @@ namespace SCWProxy.Model
                     String strRet = await SendJsonData(ledUrl, obj.ToString(Newtonsoft.Json.Formatting.Indented));
 
                     if(strRet == "")
-                        log.Error($"[{SiteName}]" + strRet + " " + ledUrl);
+                        LogFile.WriteLog($"[{SiteName}]" + strRet + " " + ledUrl);
                 }
             }
 
@@ -201,6 +202,8 @@ namespace SCWProxy.Model
                 IsExtend = isextend ? "O" : "X";
             }
 
+            LogFile.WriteLog($"SiteID : {SiteID}, SigColor : {(color == SignalColor.Signal_Red ? "Red" : "Green")}, RemainingTime : {RemainingTime}, IsFlash : {IsFlash}, IsExtend : {IsExtend}", "Sock_OnReceive");
+
             SigColor = color;
             prvisflash = isflash;
             prvisextend = isextend;
@@ -214,7 +217,7 @@ namespace SCWProxy.Model
 
         public async void SendSCWSrv(string strSendData)
         {
-            log.Debug($"[{SiteID}] - 정지선 위반 단속서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
+            LogFile.WriteLog($"[{SiteID}] - 정지선 위반 단속서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
 
             ServerInfo ScwSvr = GlobalVariable.Instance.SCWServer;
 
@@ -222,7 +225,7 @@ namespace SCWProxy.Model
             String strScwSvrRet = await SendJsonData(url, strSendData);
 
             if (strScwSvrRet == "")
-                log.Error($"[{SiteName}]" + strScwSvrRet + " " + url);
+                LogFile.WriteLog($"[{SiteName}]" + strScwSvrRet + " " + url);
         }
 
         public async void SendCudoModule(string strSendData)
@@ -232,26 +235,26 @@ namespace SCWProxy.Model
             String strCudoRet = await SendJsonData(url1, strSendData);
 
             if (strCudoRet == "")
-                log.Error($"[{SiteName}]" + strCudoRet + " " + url1);
+                LogFile.WriteLog($"[{SiteName}]" + strCudoRet + " " + url1);
         }
 
         public async void SendExtendDetectServer(string strSendData)
         {
-            log.Debug($"[{SiteID}] - 신호 연장 인식 서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
+            LogFile.WriteLog($"[{SiteID}] - 신호 연장 인식 서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
 
             ServerInfo ExtendDetectSvr = GlobalVariable.Instance.ExtendDetectServer;
             string url1 = $"http://{ExtendDetectSvr.IP}:{ExtendDetectSvr.Port}/";
             String strExtendDetectSvrRet = await SendJsonData(url1, strSendData);
 
             if (strExtendDetectSvrRet == "")
-                log.Error($"[{SiteName}]" + strExtendDetectSvrRet + " " + url1);
+                LogFile.WriteLog($"[{SiteName}]" + strExtendDetectSvrRet + " " + url1);
         }
 
         public int UnauthorizedCrossing(String strIP)
         {
             OperMsg = $"=> 안전영역감지 이벤트 발생!!"; 
 
-            log.Debug($"[{SiteName}] => 안전영역감지 이벤트 발생!!");
+            LogFile.WriteLog($"[{SiteName}] => 안전영역감지 이벤트 발생!!");
             int nRet = 0;
 
             DeviceInfo devInfo = FindDevByIP(strIP);
@@ -285,7 +288,7 @@ namespace SCWProxy.Model
             }
             catch (Exception ex)
             {
-                log.Error($"[{SiteName}] DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"[{SiteName}] DB exception ==> {ex.Message}");
                 return -1;
             }
 

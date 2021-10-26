@@ -200,6 +200,7 @@ namespace SCWProxy.ViewModel
 
         static async Task HomeIndex(HttpContext ctx)
         {
+            LogFile.WriteLog($"Request Default", "Request");
             ctx.Response.StatusCode = 200;
             ctx.Response.StatusDescription = "OK";
             await ctx.Response.Send("IctSKSCWProxy ExtendSignalServer is running !!!!");
@@ -212,6 +213,8 @@ namespace SCWProxy.ViewModel
                 string ReqStr = ctx.Request.DataAsString;
 
                 JObject ReqJson = JObject.Parse(ReqStr);
+
+                LogFile.WriteLog($"Request\n{ReqJson.ToString()}", "Request");
 
                 string SiteId = ReqJson["Site_Id"].ToString();
                 string TimeExtend = ReqJson["Time_Extend"].ToString();

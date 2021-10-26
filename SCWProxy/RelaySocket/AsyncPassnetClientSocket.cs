@@ -1,4 +1,5 @@
-﻿using log4net;
+﻿using IctSkCommon.Utils;
+using log4net;
 using Newtonsoft.Json.Linq;
 using SCWProxy.Model;
 using System;
@@ -92,7 +93,7 @@ namespace SCWProxy.RelaySocket
         {
             if(mRecvData.Contains("end"))
             {
-                log.Debug($"[{IP}] => " + mRecvData);
+                LogFile.WriteLog($"[{IP}] => " + mRecvData);
 
                 ProcData(mRecvData);
 
@@ -102,14 +103,14 @@ namespace SCWProxy.RelaySocket
 
         private void ProcData(String strData)
         {
-            log.Debug($"[{IP}] => " + strData);
+            LogFile.WriteLog($"[{IP}] => " + strData);
 
             int start= strData.IndexOf("start", 0);
             int end = strData.IndexOf("end", 0);
 
             if (start < 0 || end < 0)
             {
-                log.Error($"[{IP}] => 데이터가 올바르지 않아 명령이 무시됩니다.");
+                LogFile.WriteLog($"[{IP}] => 데이터가 올바르지 않아 명령이 무시됩니다.");
                 return;
             }
 
@@ -185,11 +186,11 @@ namespace SCWProxy.RelaySocket
 
             if (nSendLen > 0)
             {
-                log.Debug($"Response Success : {strPacket}, - {nSendLen}");
+                LogFile.WriteLog($"Response Success : {strPacket}, - {nSendLen}");
             }
             else
             {
-                log.Error($"Response Failed : {strPacket}, - {nSendLen}");
+                LogFile.WriteLog($"Response Failed : {strPacket}, - {nSendLen}");
             }
         }
 
@@ -213,7 +214,7 @@ namespace SCWProxy.RelaySocket
                 color = SignalColor.Signal_Green;
             else
             {
-                log.Error($"[{ip}] 처리 하지 않는 신호 => {items[4]} ");
+                LogFile.WriteLog($"[{ip}] 처리 하지 않는 신호 => {items[4]} ");
                 return;
             }
 
@@ -265,7 +266,7 @@ namespace SCWProxy.RelaySocket
             }
             catch
             {
-                log.Error($"[{IP}] clientSocket.EndReceive() exception!!");
+                LogFile.WriteLog($"[{IP}] clientSocket.EndReceive() exception!!");
                 Close();
                 return;
             }
@@ -292,7 +293,7 @@ namespace SCWProxy.RelaySocket
             }
             catch
             {
-                log.Error($"[{IP}] - Recv Error");
+                LogFile.WriteLog($"[{IP}] - Recv Error");
                 Close();
                 return;
             }
@@ -312,7 +313,7 @@ namespace SCWProxy.RelaySocket
             }
             catch
             {
-                log.Error($"[{IP}] - SendError!!");
+                LogFile.WriteLog($"[{IP}] - SendError!!");
                 Close();
                 return;
             }
@@ -324,7 +325,7 @@ namespace SCWProxy.RelaySocket
         /// </summary>
         protected void Close()
         {
-            log.Debug($"[{IP}] - Close");
+            LogFile.WriteLog($"[{IP}] - Close");
             serverSocket.RemoveClient(this);
         }
 
@@ -333,7 +334,7 @@ namespace SCWProxy.RelaySocket
         /// </summary>
         public void Disconnect()
         {
-            log.Debug($"[{IP}] - Disconnect");
+            LogFile.WriteLog($"[{IP}] - Disconnect");
 
             if (clientSocket == null) return;
 

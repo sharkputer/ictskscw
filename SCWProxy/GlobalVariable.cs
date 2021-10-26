@@ -1,4 +1,5 @@
 ﻿using IctSkCommon;
+using IctSkCommon.Utils;
 using log4net;
 using MySql.Data.MySqlClient;
 using SCWProxy.Model;
@@ -87,12 +88,12 @@ namespace SCWProxy
         /*
         public void WriteLog(String strLog)
         {
-            log.Debug(strLog);
+            LogFile.WriteLog(strLog);
         }
 
         public void WriteErrorLog(String strLog)
         {
-            log.Error(strLog);
+            LogFile.WriteLog(strLog);
         }
         */
 
@@ -143,7 +144,7 @@ namespace SCWProxy
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return null;
             }
 
@@ -231,7 +232,7 @@ namespace SCWProxy
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return;
             }
         }
@@ -292,7 +293,7 @@ namespace SCWProxy
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return;
             }
         }
@@ -361,7 +362,7 @@ namespace SCWProxy
             }
             catch (Exception ex)
             {
-                log.Error($"query ===> {strQuery} : {ex.Message}");
+                LogFile.WriteLog($"query ===> {strQuery} : {ex.Message}");
                 return false;
             }
             return bRet;
@@ -392,7 +393,7 @@ namespace SCWProxy
             }
             catch (Exception ex)
             {
-                log.Error($"query ===> {strQuery} : {ex.Message}");
+                LogFile.WriteLog($"query ===> {strQuery} : {ex.Message}");
                 return 0;
             }
 

@@ -1,4 +1,5 @@
-﻿using log4net;
+﻿using IctSkCommon.Utils;
+using log4net;
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
@@ -68,7 +69,7 @@ namespace SCWProxy.Model
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return;
             }
         }
