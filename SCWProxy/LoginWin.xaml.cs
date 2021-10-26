@@ -17,6 +17,7 @@ using log4net;
 using SCWProxy.Model;
 using IctSkCommon;
 using MySql.Data.MySqlClient;
+using IctSkCommon.Utils;
 
 namespace SCWProxy
 {
@@ -87,7 +88,7 @@ namespace SCWProxy
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return null;
             }
 

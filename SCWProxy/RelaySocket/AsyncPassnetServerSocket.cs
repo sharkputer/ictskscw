@@ -1,4 +1,5 @@
 ﻿using IctSkCommon.Tcp;
+using IctSkCommon.Utils;
 using log4net;
 using System;
 using System.Collections.Generic;
@@ -112,7 +113,7 @@ namespace SCWProxy.RelaySocket
                 }
                 catch (Exception ex)
                 {
-                    log.Error($"ex => {ex.Message}");
+                    LogFile.WriteLog($"ex => {ex.Message}");
 
                     ClientList.Clear();
                     shutdown = true;

@@ -1,4 +1,5 @@
-﻿using log4net;
+﻿using IctSkCommon.Utils;
+using log4net;
 using log4net.Config;
 using System;
 using System.Collections.Generic;
@@ -28,7 +29,7 @@ namespace SCWProxy
             string mutexName = "SCWProxy";
             bool isCreatedNew = false;
 
-            log.Info("프로그램을 시작 합니다.");
+            LogFile.WriteLog("프로그램을 시작 합니다.");
 
             try
             {
@@ -43,7 +44,7 @@ namespace SCWProxy
                 }
                 else
                 {
-                    log.Error("이미 프로그램이 실행 중 입니다.");
+                    LogFile.WriteLog("이미 프로그램이 실행 중 입니다.");
                     RadWindow.Alert("이미 프로그램이 실행중 입니다.");
 
                     Application.Current.Shutdown();
@@ -51,7 +52,7 @@ namespace SCWProxy
             }
             catch (Exception ex)
             {
-                log.Error(ex);
+                LogFile.WriteLog(ex.Message);
                 Application.Current.Shutdown();
             }
 
@@ -61,7 +62,7 @@ namespace SCWProxy
 
         private void Dispatcher_UnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
         {
-            log.Fatal(e.Exception);
+            LogFile.WriteLog(e.Exception.Message);
             e.Handled = true;
         }
 
