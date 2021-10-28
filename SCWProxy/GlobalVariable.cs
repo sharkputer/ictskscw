@@ -49,6 +49,8 @@ namespace SCWProxy
             get { return (this._Sites) ?? (this._Sites = new ObservableCollection<SiteInfo>()); }
         }
 
+        public int WebSvrPort = 9300;
+
         public String UserID { set; get; }
         public String AuthToken { set; get; }
 
@@ -66,17 +68,25 @@ namespace SCWProxy
 
         public void Init()
         {
-            DBInfo = new DatabaseInfo();
-
-            DBInfo.LoadDBInfo();
-
-            LoadSCWSiteInfo();
-
-            LoadAuthInfo();
-
-            LoadServerInfo();
-
             LoadSystemInfo();
+
+            if(IsUseExtend)
+            {
+                LoadLocalData();
+            }
+            else
+            {
+                DBInfo = new DatabaseInfo();
+
+                DBInfo.LoadDBInfo();
+
+                LoadSCWSiteInfo();
+
+                LoadAuthInfo();
+
+                LoadServerInfo();
+            }
+
         }
 
         private void LoadSystemInfo()
@@ -84,6 +94,57 @@ namespace SCWProxy
             try { IsUseExtend = bool.Parse((AppConfiguration.GetAppConfig("IsUseExtend") == null ? "False" : AppConfiguration.GetAppConfig("IsUseExtend"))); }
             catch { IsUseExtend = false; }
         }
+
+        #region [ Load Local Data ]
+
+        void LoadLocalData()
+        {
+
+            Setting.INI.Path = @"Setting\Setting.ini";
+
+            WebSvrPort = Setting.INI.GetValue("WebSvr", "Port") != "" ? int.Parse(Setting.INI.GetValue("WebSvr", "Port")) : 9300;
+
+            string DetectSvrIP = Setting.INI.GetValue("DetectSvr", "IP") != "" ? Setting.INI.GetValue("DetectSvr", "IP") : "127.0.0.1";
+            int DetectSvrPort = Setting.INI.GetValue("DetectSvr", "Port") != "" ? int.Parse(Setting.INI.GetValue("DetectSvr", "Port")) : 9874;
+
+            string SigIP = Setting.INI.GetValue("Sig", "IP") != "" ? Setting.INI.GetValue("Sig", "IP") : "127.0.0.1";
+            int SigPort = Setting.INI.GetValue("Sig", "Port") != "" ? int.Parse(Setting.INI.GetValue("Sig", "Port")) : 4470;
+
+            ResetLocalSite(SigIP, SigPort);
+
+            #region [ Server ]
+
+            ExtendDetectServer = new ServerInfo();
+            ExtendDetectServer.IP = DetectSvrIP;
+            ExtendDetectServer.Port = DetectSvrPort;
+
+            #endregion
+
+        }
+
+        public void ResetLocalSite(string ip, int port)
+        {
+            if (Sites.Count > 0)
+            {
+                Sites[0].DisconnectDev();
+
+            }
+            Sites.Clear();
+
+            SiteInfo site = new SiteInfo();
+
+            DeviceInfo dev = new DeviceInfo();
+            dev.IP = ip;
+            dev.Port = port;
+            dev.DevType = "027";
+
+            site.DeviceList.Add(dev);
+            site.ConnectDev();
+
+            Sites.Add(site);
+        }
+
+        #endregion
 
         /*
         public void WriteLog(String strLog)
@@ -175,16 +236,6 @@ namespace SCWProxy
                 SCWServer.Port = 9874;
             }
 
-            string ExtendDetectSvrId = (AppConfiguration.GetAppConfig("ExtendDetectSvr") == null ? "0" : AppConfiguration.GetAppConfig("ExtendDetectSvr"));
-            ExtendDetectServer = GetServerInfo(ExtendDetectSvrId);
-
-            if (ExtendDetectServer == null)
-            {
-                // Default ExtendDetectServer Info
-                ExtendDetectServer = new ServerInfo();
-                ExtendDetectServer.IP = "127.0.0.1";
-                ExtendDetectServer.Port = 9874;
-            }
         }
 
         public void LoadSCWSiteInfo()

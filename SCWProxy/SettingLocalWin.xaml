@@ -1,0 +1,135 @@
+﻿<telerik:RadWindow x:Class="SCWProxy.SettingLocalWin"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:SCWProxy"
+        xmlns:conv="clr-namespace:SCWProxy.Converter"
+        mc:Ignorable="d"
+        xmlns:telerik="http://schemas.telerik.com/2008/xaml/presentation"
+        WindowStartupLocation="CenterOwner"           
+        Header="[설정]" Height="320" Width="450"
+        x:Name="SettingLocal"
+        BorderThickness="2"
+        BorderBrush="#416097">
+
+    <!--<telerik:RadWindow.Resources>
+        <conv:IpPresentationToStringConverter x:Key="converter" />
+    </telerik:RadWindow.Resources>-->
+    
+    <Grid>
+        <StackPanel Orientation="Vertical"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+
+            <telerik:GroupBox Header="웹 서버" 
+                                  Width="400"
+                                  Margin="5"
+                                  >
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal"
+                                        Margin="10"
+                                        Grid.Column="0">
+                        <TextBlock Text="Port : "
+                                   VerticalAlignment="Center"/>
+                        <TextBox Width="50"
+                                 Text="{Binding ElementName=SettingLocal, Path=DataContext.WebSvrPort}"/>
+                    </StackPanel>
+
+                </Grid>
+
+            </telerik:GroupBox>
+
+            <telerik:GroupBox Header="보행 안전 검지 모듈"
+                                  Width="400"
+                                  Margin="10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal"
+                                        Margin="10"
+                                        Grid.Column="0">
+
+                        <TextBlock Text="IP : "
+                                    DockPanel.Dock="Left"
+                                    VerticalAlignment="Center"/>
+                        <TextBox Width="100"
+                                 Text="{Binding ElementName=SettingLocal, Path=DataContext.DetectSvrIP}"/>
+                        <!--<telerik:RadMaskedTextInput Mask="d.d.d.d"
+                                                    Width="150"
+                                                    AcceptsReturn="False"
+                                                        ValueMode="IncludeLiterals"
+                                                        Value="{Binding ElementName=SettingLocal, Path=DataContext.DetectSvrIP, Mode=TwoWay, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, Converter={StaticResource converter}}"/>-->
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal"
+                                        Margin="10"
+                                        Grid.Column="1">
+                        <TextBlock Text="Port : "
+                                   VerticalAlignment="Center"/>
+                        <TextBox Width="50"
+                                 Text="{Binding ElementName=SettingLocal, Path=DataContext.DetectSvrPort}"/>
+                    </StackPanel>
+
+                </Grid>
+            </telerik:GroupBox>
+
+            <telerik:GroupBox Header="신호 제어기"
+                                  Width="400"
+                                  Margin="5">
+                <StackPanel Orientation="Vertical">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal"
+                                        Margin="10"
+                                        Grid.Column="0">
+
+                            <TextBlock Text="IP : "
+                                    DockPanel.Dock="Left"
+                                    VerticalAlignment="Center"/>
+                            <TextBox Width="100"
+                                 Text="{Binding ElementName=SettingLocal, Path=DataContext.SigIP}"/>
+                            <!--<telerik:RadMaskedTextInput Mask="###.###.###.###"
+                                                    Width="150"
+                                                        ValueMode="IncludeLiterals"
+                                                        Value="{Binding ElementName=SettingLocal, Path=DataContext.SigIP, Mode=TwoWay, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, Converter={StaticResource converter}}"/>-->
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal"
+                                        Margin="10"
+                                        Grid.Column="1">
+                            <TextBlock Text="Port : "
+                                   VerticalAlignment="Center"/>
+                            <TextBox Width="50"
+                                     Text="{Binding ElementName=SettingLocal, Path=DataContext.SigPort}"/>
+                        </StackPanel>
+
+                    </Grid>
+                        
+                </StackPanel>
+
+            </telerik:GroupBox>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="5"
+                    Height="40">
+                <telerik:RadButton Content="OK" Command="{Binding OKCommand}" Width="80" Margin="5"
+                               CommandParameter="{Binding ElementName=SettingLocal}"
+                               />
+                <telerik:RadButton Content="Cancel" Width="80" Margin="5"
+                               IsCancel="True"/>
+            </StackPanel>
+
+        </StackPanel>
+    </Grid>
+</telerik:RadWindow>

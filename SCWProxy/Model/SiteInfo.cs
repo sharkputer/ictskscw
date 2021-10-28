@@ -114,10 +114,10 @@ namespace SCWProxy.Model
         {
             JObject obj = new JObject();
 
-            obj["Traffic_Status"] = color == SignalColor.Signal_Green ? "0" : "1";
-            obj["Time_Remain"] = remainingtime.ToString();
-            obj["Traffic_Flash_Status"] = isflash ? "1" : "0";
-            obj["Traffic_Extend_Status"] = isextend ? "1" : "0";
+            obj["traffic_status"] = color == SignalColor.Signal_Green ? "0" : "1";
+            obj["time_remain"] = remainingtime.ToString();
+            obj["traffic_flash_status"] = isflash ? "1" : "0";
+            obj["traffic_extend_status"] = isextend ? "1" : "0";
 
             return obj.ToString(Newtonsoft.Json.Formatting.Indented);
         }
@@ -302,6 +302,10 @@ namespace SCWProxy.Model
         bool prvisflash = false, prvisextend = false;
         int prvremainingtime = 0;
 
+        DispatcherTimer RecvTimer = new DispatcherTimer();
+        DateTime RecvTime = DateTime.Now;
+        int RecvWaitTimeSec = 5;
+
         public void ConnectDev()
         {
             foreach(DeviceInfo dev in DeviceList)
@@ -318,6 +322,12 @@ namespace SCWProxy.Model
                     SignalSocket.OnSend += Sock_OnSend;
                     
                     SignalSocket.Connect();
+
+                    RecvTime = DateTime.Now;
+
+                    RecvTimer.Interval = TimeSpan.FromSeconds(1);
+                    RecvTimer.Tick += RecvTimer_Tick;
+                    RecvTimer.Start();
 
                     CurSelDevice = dev;
                     break;
@@ -371,6 +381,7 @@ namespace SCWProxy.Model
                     SignalChange(color, isflash, isextend, remainingtime);
                 }
 
+                RecvTime = DateTime.Now;
             }
 
             System.Diagnostics.Debug.WriteLine("Recv Data =>" + hex);
@@ -387,16 +398,38 @@ namespace SCWProxy.Model
             if (connected && (CurSelDevice.DevType == "027" || CurSelDevice.DevType == "028")) 
             {
                 // 신호제어기 일때만 전송 타이머를 시작한다.
-                SendTimer.Interval = TimeSpan.FromMilliseconds(200);
+                SendTimer.Interval = TimeSpan.FromMilliseconds(20);
                 SendTimer.Tick += SendTimer_Tick;
                 SendTimer.Start();
+
+                
             }
+        }
+
+        private void RecvTimer_Tick(object sender, EventArgs e)
+        {
+            RecvTimer.Stop();
+
+
+            if (DateTime.Compare(DateTime.Now, RecvTime.AddSeconds(RecvWaitTimeSec)) > 0)
+            {
+                ReconnectDev();
+            }
+
+            RecvTimer.Start();
         }
 
         private void SendTimer_Tick(object sender, EventArgs e)
         {
             SendTimer.Stop();
-            SendData(extend_selection, extend_time);
+
+            //if (!(extend_selection == 0 ||
+            //    extend_time == 0))
+            //{
+                SendData(extend_selection, extend_time);
+
+            //}
+
             SendTimer.Start();
         }
 
@@ -467,17 +500,29 @@ namespace SCWProxy.Model
         public void DisconnectDev()
         {
             SendTimer.Stop();
+            RecvTimer.Stop();
 
-            if (SignalSocket != null && SignalSocket.Connected)
+            try
             {
-                SignalSocket.OnDisconnect -= Sock_OnDisconnect;
-                SignalSocket.OnConnect -= Sock_OnConnect;
-                SignalSocket.OnReceive -= Sock_OnReceive;
-                SignalSocket.OnSend -= Sock_OnSend;
+                if (SignalSocket != null && SignalSocket.Connected)
+                {
+                    SignalSocket.OnDisconnect -= Sock_OnDisconnect;
+                    SignalSocket.OnConnect -= Sock_OnConnect;
+                    SignalSocket.OnReceive -= Sock_OnReceive;
+                    SignalSocket.OnSend -= Sock_OnSend;
 
-                SignalSocket.Close();
+                    SignalSocket.Close();
+                }
             }
+            catch { return; }
 
+
+        }
+
+        void ReconnectDev()
+        {
+            DisconnectDev();
+            ConnectDev();
         }
 
         #endregion

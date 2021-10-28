@@ -162,6 +162,8 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Compile Include="Converter\IpAddressPresentation.cs" />
+    <Compile Include="Converter\IpPresentationToStringConverter.cs" />
     <Compile Include="Converter\SignalColor2Image.cs" />
     <Compile Include="Ext\Extension.cs" />
     <Compile Include="GlobalVariable.cs" />
@@ -177,6 +179,9 @@
     <Compile Include="RelaySocket\AsyncPassnetServerSocket.cs" />
     <Compile Include="RelaySocket\MyWebClient.cs">
       <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="SettingLocalWin.xaml.cs">
+      <DependentUpon>SettingLocalWin.xaml</DependentUpon>
     </Compile>
     <Compile Include="SettingWin.xaml.cs">
       <DependentUpon>SettingWin.xaml</DependentUpon>
@@ -201,6 +206,10 @@
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Page Include="SettingLocalWin.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="SettingWin.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>

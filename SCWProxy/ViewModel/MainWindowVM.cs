@@ -24,7 +24,19 @@ namespace SCWProxy.ViewModel
         public ObservableCollection<SiteInfo> Sites
         {
             get { return _Sites; }
-            set { _Sites = value; OnPropertyChanged("Sites"); }
+            set
+            {
+                _Sites = value; OnPropertyChanged("Sites");
+
+                if (IsExtendMode == Visibility.Visible)
+                {
+                    OnPropertyChanged("WebSvrPort");
+                    OnPropertyChanged("DetectSvrIP");
+                    OnPropertyChanged("DetectSvrPort");
+                    OnPropertyChanged("SigIP");
+                    OnPropertyChanged("SigPort");
+                }
+            }
         }
 
         private SiteInfo _SelectedSite;
@@ -114,12 +126,85 @@ namespace SCWProxy.ViewModel
             set { _TitleName = value; OnPropertyChanged("TitleName"); }
         }
 
-        bool _IsExtendMode = false;
-        public bool IsExtendMode
+        int _MainWidth;
+        public int MainWidth
+        {
+            get { return _MainWidth; }
+            set { _MainWidth = value; OnPropertyChanged("MainWidth"); }
+        }
+
+        int _MainHeight;
+        public int MainHeight
+        {
+            get { return _MainHeight; }
+            set { _MainHeight = value; OnPropertyChanged("MainHeight"); }
+        }
+
+        ResizeMode _MainResizeMode;
+        public ResizeMode MainResizeMode
+        {
+            get { return _MainResizeMode; }
+            set { _MainResizeMode = value; OnPropertyChanged("MainResizeMode"); }
+        }
+
+        Visibility _IsDefaultMode = Visibility.Hidden;
+        public Visibility IsDefaultMode
+        {
+            get { return _IsDefaultMode; }
+            set { _IsDefaultMode = value; OnPropertyChanged("IsDefaultMode"); }
+        }
+
+        Visibility _IsExtendMode = Visibility.Hidden;
+        public Visibility IsExtendMode
         {
             get { return _IsExtendMode; }
             set { _IsExtendMode = value; OnPropertyChanged("IsExtendMode"); }
         }
+
+        private RelayCommand<MainWindow> _LocalSettingCommand;
+        public RelayCommand<MainWindow> LocalSettingCommand
+        {
+            get { return _LocalSettingCommand ?? (_LocalSettingCommand = new RelayCommand<MainWindow>(OnLocalSetting)); }
+        }
+
+        private void OnLocalSetting(MainWindow mainWin)
+        {
+            SettingLocalWin settingWin = new SettingLocalWin();
+            settingWin.Owner = mainWin;
+            if (settingWin.ShowDialog() == true)
+            {
+                RestartWebServer();
+            }
+        }
+
+        #region [ ExtendMode Prop ]
+
+        public string WebSvrPort
+        {
+            get { return GlobalVariable.Instance.WebSvrPort.ToString(); }
+        }
+
+        public string DetectSvrIP
+        {
+            get { return GlobalVariable.Instance.ExtendDetectServer.IP; }
+        }
+
+        public string DetectSvrPort
+        {
+            get { return GlobalVariable.Instance.ExtendDetectServer.Port.ToString(); }
+        }
+
+        public string SigIP
+        {
+            get { return Sites[0].DeviceList[0].IP; }
+        }
+
+        public string SigPort
+        {
+            get { return Sites[0].DeviceList[0].Port.ToString(); }
+        }
+
+        #endregion
 
         #endregion
 
@@ -155,14 +240,29 @@ namespace SCWProxy.ViewModel
 
         void InitNormal()
         {
+            IsDefaultMode = Visibility.Visible;
+
             TitleName = "교통신호 연계 서버 (V1.0 - 202011)";
+
+            MainWidth = 1024;
+            MainHeight = 800;
+
+            MainResizeMode = ResizeMode.CanResize;
+
             CreateServer();
         }
 
         void InitExtend()
         {
-            IsExtendMode = true;
+            IsExtendMode = Visibility.Visible;
+
             TitleName = "신호제어기 연동 모듈";
+
+            MainWidth = 450;
+            MainHeight = 350;
+
+            MainResizeMode = ResizeMode.NoResize;
+
             CreateWebServer();
         }
 
@@ -177,7 +277,7 @@ namespace SCWProxy.ViewModel
         {
             _PassnetServer = new AsyncPassnetServerSocket();
             _PassnetServer.MaxConnect = 1000;
-            _PassnetServer.Port = 9300;
+            _PassnetServer.Port = GlobalVariable.Instance.WebSvrPort;
             _PassnetServer.Start();
         }
 
@@ -216,18 +316,13 @@ namespace SCWProxy.ViewModel
 
                 LogFile.WriteLog($"Request\n{ReqJson.ToString()}", "Request");
 
-                string SiteId = ReqJson["Site_Id"].ToString();
-                string TimeExtend = ReqJson["Time_Extend"].ToString();
-                string Time = ReqJson["Time"].ToString();
+                string TimeExtend = ReqJson["time_extend"].ToString();
+                string Time = ReqJson["time"].ToString();
 
-                SiteInfo site = GlobalVariable.Instance.Sites.Where(x => x.SiteID == SiteId).First();
+                SiteInfo site = GlobalVariable.Instance.Sites[0];
 
-                if (site != null &&
-                    site.SiteID != "")
-                {
-                    site.extend_selection = TimeExtend == "1" ? 1 : 0;
-                    site.extend_time = int.Parse(Time);
-                }
+                site.extend_selection = TimeExtend == "1" ? 1 : 0;
+                site.extend_time = int.Parse(Time);
             }
             catch(Exception ex)
             {
@@ -248,7 +343,7 @@ namespace SCWProxy.ViewModel
         public void CreateWebServer()
         {
             //int port = AppConfiguration.GetAppConfig("ExtendWebServerPort") == null ? 9400 : int.Parse(AppConfiguration.GetAppConfig("ExtendWebServerPort"));
-            int port = 9300;
+            int port = GlobalVariable.Instance.WebSvrPort;
 
             WebServer = new Server(IctSkCommon.Utils.IctSkUtils.GetMyIP(), port, false, HomeIndex);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqExtend(.*)$"), ReqExtendSignal);
@@ -262,6 +357,13 @@ namespace SCWProxy.ViewModel
             {
                 WebServer.Stop();
             }
+        }
+
+        public void RestartWebServer()
+        {
+            DestroyWebServer();
+            Sites = GlobalVariable.Instance.Sites;
+            CreateWebServer();
         }
 
         #endregion
