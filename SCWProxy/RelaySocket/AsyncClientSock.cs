@@ -71,7 +71,7 @@ namespace SCWProxy.RelaySocket
             }
         }
 
-        public void Connect()
+        public void Connect(bool keepalive = false)
         {
             // Establish the remote endpoint for the socket
             // The Ip of the
@@ -80,9 +80,13 @@ namespace SCWProxy.RelaySocket
 
             client.Blocking = false;
 
+            if(keepalive)
+            {
+                client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            }
+
             // Connect to the remote endpoint
             client.BeginConnect(remoteEP, new AsyncCallback(ConnectCallback), client);
-
         }
 
 

@@ -129,23 +129,107 @@ namespace SCWProxy
         }
         private void OnOK(SettingLocalWin win)
         {
-            if (CheckAllValue()) 
-            {
-                GlobalVariable.Instance.WebSvrPort = int.Parse(WebSvrPort);
+            if (!CheckAllValue())
+                return;
 
-                GlobalVariable.Instance.ExtendDetectServer.IP = DetectSvrIP;
-                GlobalVariable.Instance.ExtendDetectServer.Port = int.Parse(DetectSvrPort);
+            if (!CheckConnect())
+                return;
 
-                GlobalVariable.Instance.ResetLocalSite(SigIP, int.Parse(SigPort));
+            GlobalVariable.Instance.WebSvrPort = int.Parse(WebSvrPort);
 
-                SaveINI();
+            GlobalVariable.Instance.ExtendDetectServer.IP = DetectSvrIP;
+            GlobalVariable.Instance.ExtendDetectServer.Port = int.Parse(DetectSvrPort);
 
-                win.DialogResult = true;
-                win.Close();
-            }
+            GlobalVariable.Instance.ResetLocalSite(SigIP, int.Parse(SigPort));
+
+            SaveINI();
+
+            win.DialogResult = true;
+            win.Close();
         }
 
         #endregion
+
+        bool CheckConnect()
+        {
+            bool result = false;
+
+            string msg = "";
+            bool CheckWebSvr = GlobalVariable.Instance.WebSvrPort == int.Parse(WebSvrPort) ? 
+                true : GlobalVariable.Instance.IsTcpPortAvailable(int.Parse(WebSvrPort));
+            bool CheckDetectSvr = GlobalVariable.Instance.TestWebClient($"http://{DetectSvrIP}:{DetectSvrPort}/");
+            bool CheckSigSvr = GlobalVariable.Instance.Sites[0].DeviceList[0].IP == SigIP &&
+                GlobalVariable.Instance.Sites[0].DeviceList[0].Port == int.Parse(SigPort) ?
+                true : GlobalVariable.Instance.TestTcp(SigIP, int.Parse(SigPort));
+
+            if (CheckWebSvr)
+            {
+                msg += "웹 서버 (Port) : 사용 가능\n";
+            }
+            else
+            {
+                msg += "웹 서버 (Port) : 사용 불가능\n";
+            }
+
+            if (CheckDetectSvr)
+            {
+                msg += "보행 안점 검지 모듈 (IP, Port) : 사용 가능\n";
+            }
+            else
+            {
+                msg += "보행 안점 검지 모듈 (IP, Port) : 사용 불가능\n";
+            }
+
+            if (CheckSigSvr)
+            {
+                msg += "신호 제어기 (IP, Port) : 사용 가능\n";
+            }
+            else
+            {
+                msg += "신호 제어기 (IP, Port) : 사용 불가능\n";
+            }
+
+            if (CheckWebSvr &&
+                CheckDetectSvr &&
+                CheckSigSvr)
+            {
+                msg = $"< 설정 값 테스트 결과 >\n\n{msg}\n해당 설정 값으로 변경하시겠습니까?";
+
+                var topWindow = Application.Current.Windows.Cast<Window>().FirstOrDefault(win => win.Topmost);
+
+                Application.Current.Dispatcher.Invoke(new Action(() => RadWindow.Confirm(new DialogParameters
+                {
+                    Content = msg,
+                    Header = "확인",
+                    DialogStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = topWindow ?? Application.Current.MainWindow,
+                    Closed =
+                     delegate (object windowSender, WindowClosedEventArgs args)
+                     {
+                         result = args.DialogResult != null ? (bool)args.DialogResult : false;
+                     }
+
+                })));
+
+            }
+            else
+            {
+                msg = $"< 설정 값 테스트 결과 >\n\n{msg}\n사용 불가능한 설정 값을 변경해주시기 바랍니다.";
+
+                var topWindow = Application.Current.Windows.Cast<Window>().FirstOrDefault(win => win.Topmost);
+
+                Application.Current.Dispatcher.Invoke(new Action(() => RadWindow.Alert(new DialogParameters
+                {
+                    Content = msg,
+                    Header = "경고",
+                    DialogStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = topWindow ?? Application.Current.MainWindow,
+                    
+                })));
+            }
+
+            return result;
+        }
 
         bool CheckAllValue()
         {

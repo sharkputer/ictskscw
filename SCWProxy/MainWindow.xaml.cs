@@ -39,7 +39,6 @@ namespace SCWProxy
 
             this.DataContext = Model;
 
-            
 
         }
 
@@ -62,6 +61,15 @@ namespace SCWProxy
 
             GreenPalette.Palette.DisabledOpacity = 0.6;
             GreenPalette.Palette.ReadOnlyOpacity = 0.4;
+        }
+
+        private void MainWin_KeyDown(object sender, KeyEventArgs e)
+        {
+            if(e.Key == Key.F1)
+            {
+                Model.OnLocalHelper();
+                e.Handled = true;
+            }
         }
     }
 }

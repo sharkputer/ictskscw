@@ -9,6 +9,7 @@
         xmlns:telerik="http://schemas.telerik.com/2008/xaml/presentation"
         WindowStartupLocation="CenterOwner"           
         Header="[설정]" Height="320" Width="450"
+        ResizeMode="NoResize"
         x:Name="SettingLocal"
         BorderThickness="2"
         BorderBrush="#416097">

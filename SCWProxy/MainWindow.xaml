@@ -17,7 +17,9 @@
                    x:Name="MainWin"
                    Header="교통신호 연계 서버 V1.0"
                     BorderThickness="2"
-                   BorderBrush="#416097">
+                   BorderBrush="#416097"
+                   KeyDown="MainWin_KeyDown"
+                   >
 
     <!--Default-->
     <!--Width="1024" 
@@ -89,6 +91,14 @@
                         </telerik:RadButton>
                     </Grid>
 
+                    <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}">
+                        <telerik:RadButton Margin="5, 2" BorderThickness="0" 
+                                       ToolTip="도움말"
+                                       Command="{Binding ElementName=MainWin, Path=DataContext.LocalHelper}"                                       
+                                       >
+                            <iconPacks:PackIconRemixIcon Kind="QuestionFill" Width="15" Height="15"/>
+                        </telerik:RadButton>
+                    </Grid>
 
                 </StackPanel>
                 
@@ -231,7 +241,8 @@
 
                         </Grid>
 
-                        <telerik:RadGridView Margin="5, 2, 5, 5" Grid.Row="1" 
+                        <Grid>
+                            <telerik:RadGridView Margin="5, 2, 5, 5" Grid.Row="1" 
                              RowIndicatorVisibility="Collapsed"
                              ShowGroupPanel="False"
                              SelectionMode="Extended"
@@ -241,6 +252,8 @@
                              IsReadOnly="True"
                              ItemsSource="{Binding Sites}"
                              SelectedItem="{Binding SelectedSite}" 
+                             CanUserSortColumns="False"
+                             
                              >
                             <telerik:RadGridView.Columns>
                                 <telerik:GridViewImageColumn Header="신호"  
@@ -248,26 +261,40 @@
                                              Width="40"                                                      
                                              ImageWidth="20" ImageHeight="20"
                                              HeaderTextAlignment="Center"/>
-                                <telerik:GridViewDataColumn Header="남은 시간"  
-                                            DataMemberBinding="{Binding RemainingTime}" 
-                                            HeaderTextAlignment="Center"
-                                            TextAlignment="Center"
-                                            IsReadOnly="True"
-                                            Width="*"/>
-                                <telerik:GridViewDataColumn Header="점멸 상태"  
+                                    <telerik:GridViewDataColumn Header="점멸 상태"  
                                             DataMemberBinding="{Binding IsFlash}" 
                                             HeaderTextAlignment="Center"
                                             TextAlignment="Center"
                                             IsReadOnly="True"
                                             Width="*"/>
+                                
+                                    <telerik:GridViewDataColumn Header="남은 시간"  
+                                            DataMemberBinding="{Binding RemainingTime}" 
+                                            HeaderTextAlignment="Center"
+                                            TextAlignment="Center"
+                                            IsReadOnly="True"
+                                            Width="*"/>
+                                
                                 <telerik:GridViewDataColumn Header="연장 상태"  
                                             DataMemberBinding="{Binding IsExtend}" 
                                             HeaderTextAlignment="Center"
                                             TextAlignment="Center"
                                             IsReadOnly="True"
                                             Width="*"/>
-                            </telerik:RadGridView.Columns>
+
+                                    <telerik:GridViewDataColumn Header="연장 시간"  
+                                            DataMemberBinding="{Binding ExtendTime}" 
+                                            HeaderTextAlignment="Center"
+                                            TextAlignment="Center"
+                                            IsReadOnly="True"
+                                            Width="*"/>
+                                </telerik:RadGridView.Columns>
                         </telerik:RadGridView>
+                            <Grid Background="Transparent" />
+
+                        </Grid>
+
+                        
                     </StackPanel>
                     
                 </telerik:GroupBox>
