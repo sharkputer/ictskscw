@@ -177,6 +177,19 @@ namespace SCWProxy.ViewModel
             }
         }
 
+        RelayCommand _LocalHelper;
+        public RelayCommand LocalHelper
+        {
+            get { return _LocalHelper ?? (_LocalHelper = new RelayCommand(OnLocalHelper)); }
+        }
+
+        public void OnLocalHelper()
+        {
+            //RadWindow.Alert("도움말 Open");
+            //string a = (new Uri("/Resources/helper.chm", UriKind.RelativeOrAbsolute)).AbsolutePath;
+            System.Diagnostics.Process.Start(@".\Resources\helper.chm");
+        }
+
         #region [ ExtendMode Prop ]
 
         public string WebSvrPort
@@ -256,7 +269,7 @@ namespace SCWProxy.ViewModel
         {
             IsExtendMode = Visibility.Visible;
 
-            TitleName = "신호제어기 연동 모듈";
+            TitleName = $"신호제어기 연동 모듈 (v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major}.{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Minor})";
 
             MainWidth = 450;
             MainHeight = 350;
@@ -314,7 +327,7 @@ namespace SCWProxy.ViewModel
 
                 JObject ReqJson = JObject.Parse(ReqStr);
 
-                LogFile.WriteLog($"Request\n{ReqJson.ToString()}", "Request");
+                LogFile.WriteLog($"ReqExtendSignal\n{ReqJson.ToString()}", "Request");
 
                 string TimeExtend = ReqJson["time_extend"].ToString();
                 string Time = ReqJson["time"].ToString();
@@ -340,6 +353,39 @@ namespace SCWProxy.ViewModel
             }
         }
 
+        static async Task ReqSendLED(HttpContext ctx)
+        {
+            try
+            {
+                string ReqStr = ctx.Request.DataAsString;
+
+                JObject ReqJson = JObject.Parse(ReqStr);
+
+                LogFile.WriteLog($"ReqSendLEDExtend\n{ReqJson.ToString()}", "Request");
+
+                string ip = ReqJson["ip"].ToString();
+                string port = ReqJson["port"].ToString();
+
+                SiteInfo site = GlobalVariable.Instance.Sites[0];
+                site.SendJsonLEDData($"http://{ip}:{port}/", ReqJson.ToString());
+
+            }
+            catch (Exception ex)
+            {
+                LogFile.WriteLog($"ReqExtendSignal() Error -> {ex.Message},\nStackTrace\n{ex.StackTrace}", "WebServer");
+            }
+            finally
+            {
+                JObject Resp = new JObject();
+                Resp["result_code"] = "0";
+                Resp["result_desc"] = "success";
+
+                ctx.Response.StatusCode = 200;
+                ctx.Response.StatusDescription = "OK";
+                await ctx.Response.Send(Resp.ToString());
+            }
+        }
+
         public void CreateWebServer()
         {
             //int port = AppConfiguration.GetAppConfig("ExtendWebServerPort") == null ? 9400 : int.Parse(AppConfiguration.GetAppConfig("ExtendWebServerPort"));
@@ -347,6 +393,8 @@ namespace SCWProxy.ViewModel
 
             WebServer = new Server(IctSkCommon.Utils.IctSkUtils.GetMyIP(), port, false, HomeIndex);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqExtend(.*)$"), ReqExtendSignal);
+            WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqSendLED(.*)$"), ReqSendLED);
+
             WebServer.Start();
 
         }

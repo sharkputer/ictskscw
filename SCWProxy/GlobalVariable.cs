@@ -3,10 +3,15 @@ using IctSkCommon.Utils;
 using log4net;
 using MySql.Data.MySqlClient;
 using SCWProxy.Model;
+using SCWProxy.RelaySocket;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -449,6 +454,112 @@ namespace SCWProxy
             }
 
             return ret;
+        }
+
+        public bool TestWebClient(string url)
+        {
+            bool result = false;
+
+            try
+            {
+
+                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
+                request.Method = "POST";
+                //request.ContentType = "application/json";
+                request.Timeout = 2000;
+                request.ContentLength = 0;
+
+                //// POST할 데이타를 Request Stream에 쓴다
+                //byte[] bytes = Encoding.ASCII.GetBytes("{}");
+                //request.ContentLength = bytes.Length; // 바이트수 지정
+
+                //using (Stream reqStream = request.GetRequestStream())
+                //{
+                //    reqStream.Write(bytes, 0, bytes.Length);
+                //}
+
+
+                // Response 처리
+                string responseText = string.Empty;
+                using (WebResponse resp = request.GetResponse())
+                {
+                    Stream respStream = resp.GetResponseStream();
+                    using (StreamReader sr = new StreamReader(respStream))
+                    {
+                        responseText = sr.ReadToEnd();
+                        result = true;
+                    }
+                }
+
+            }
+            catch (Exception ex)
+            {
+
+            }
+
+            return result;
+        }
+
+        public bool TestTcp(string ip, int port)
+        {
+            bool result = false;
+
+            Socket socket = null;
+            try
+            {
+                socket = new Socket(
+                    AddressFamily.InterNetwork,
+                    SocketType.Stream,
+                    ProtocolType.Tcp
+                );
+
+                socket.SetSocketOption(
+                    SocketOptionLevel.Socket,
+                    SocketOptionName.DontLinger,
+                    false
+                );
+                
+
+                IAsyncResult ret = socket.BeginConnect(ip, port, null, null);
+
+                result = ret.AsyncWaitHandle.WaitOne(500, true);
+            }
+            catch { }
+            finally
+            {
+                if (socket != null)
+                {
+                    socket.Close();
+                }
+            }
+            return result;
+        }
+
+        public bool IsTcpPortAvailable(int tcpPort)
+        {
+            var ipgp = IPGlobalProperties.GetIPGlobalProperties();
+
+            // Check ActiveConnection ports
+            TcpConnectionInformation[] conns = ipgp.GetActiveTcpConnections();
+            foreach (var cn in conns)
+            {
+                if (cn.LocalEndPoint.Port == tcpPort)
+                {
+                    return false;
+                }
+            }
+
+            // Check LISTENING ports
+            IPEndPoint[] endpoints = ipgp.GetActiveTcpListeners();
+            foreach (var ep in endpoints)
+            {
+                if (ep.Port == tcpPort)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
         #endregion
 

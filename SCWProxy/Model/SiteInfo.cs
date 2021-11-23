@@ -70,6 +70,13 @@ namespace SCWProxy.Model
             get { return _IsExtend; }
         }
 
+        string _ExtendTime;
+        public string ExtendTime
+        {
+            get { return _ExtendTime; }
+            set { _ExtendTime = value; OnPropertyChanged("ExtendTime"); }
+        }
+
         public ObservableCollection<DeviceInfo> DeviceList { set; get; }
 
         public SiteInfo()
@@ -146,6 +153,30 @@ namespace SCWProxy.Model
             return ret;
         }
 
+        public async Task<String> SendJsonLEDData(String uri, String jsonData)
+        {
+            String ret = "";
+
+            try
+            {
+                using (MyWebClient client = new MyWebClient())
+                {
+                    client.Headers[HttpRequestHeader.ContentType] = "application/json; charset=utf-8";
+                    client.TimeOut = 3000;
+
+                    ret = await client.UploadStringTaskAsync(new Uri(uri), jsonData);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFile.WriteLog($"[SendJsonData] uri={uri} => {ex.Message}");
+                return "";
+            }
+
+
+            return ret;
+        }
+
 
         public async void SignalChange(SignalColor color)
         {
@@ -190,6 +221,8 @@ namespace SCWProxy.Model
                 RemainingTime = "";
                 IsFlash = "";
                 IsExtend = "";
+                ExtendTime = "";
+
 
                 extend_selection = 0;
                 extend_time = 0;
@@ -197,9 +230,22 @@ namespace SCWProxy.Model
             else if (color == SignalColor.Signal_Green)
             {
                 OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}";
-                RemainingTime = $"{remainingtime.ToString()}초";
+                //RemainingTime = $"{remainingtime.ToString()}초";
                 IsFlash = isflash ? "O" : "X";
-                IsExtend = isextend ? "O" : "X";
+
+                //IsExtend = isextend ? "O" : "X";
+                if (isextend)
+                {
+                    IsExtend = "O";
+                    RemainingTime = "";
+                    ExtendTime = $"{remainingtime.ToString()}초";
+                }
+                else
+                {
+                    IsExtend = "X";
+                    RemainingTime = $"{remainingtime.ToString()}초";
+                    ExtendTime = "";
+                }
             }
 
             LogFile.WriteLog($"SiteID : {SiteID}, SigColor : {(color == SignalColor.Signal_Red ? "Red" : "Green")}, RemainingTime : {RemainingTime}, IsFlash : {IsFlash}, IsExtend : {IsExtend}", "Sock_OnReceive");
@@ -240,6 +286,8 @@ namespace SCWProxy.Model
 
         public async void SendExtendDetectServer(string strSendData)
         {
+            SendExtendDetectSvrTime = DateTime.Now;
+
             LogFile.WriteLog($"[{SiteID}] - 신호 연장 인식 서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
 
             ServerInfo ExtendDetectSvr = GlobalVariable.Instance.ExtendDetectServer;
@@ -306,6 +354,10 @@ namespace SCWProxy.Model
         DateTime RecvTime = DateTime.Now;
         int RecvWaitTimeSec = 5;
 
+        DispatcherTimer SendExtendDetectSvrTimer = new DispatcherTimer();
+        DateTime SendExtendDetectSvrTime = DateTime.Now;
+        int SendExtendDetectSvrTimeWaitSec = 50;
+
         public void ConnectDev()
         {
             foreach(DeviceInfo dev in DeviceList)
@@ -320,8 +372,9 @@ namespace SCWProxy.Model
                     SignalSocket.OnConnect += Sock_OnConnect;
                     SignalSocket.OnReceive += Sock_OnReceive;
                     SignalSocket.OnSend += Sock_OnSend;
-                    
-                    SignalSocket.Connect();
+
+
+                    SignalSocket.Connect(true);
 
                     RecvTime = DateTime.Now;
 
@@ -329,10 +382,32 @@ namespace SCWProxy.Model
                     RecvTimer.Tick += RecvTimer_Tick;
                     RecvTimer.Start();
 
+
+                    SendExtendDetectSvrTimer.Interval = TimeSpan.FromSeconds(1);
+                    SendExtendDetectSvrTimer.Tick += SendExtendDetectSvrTimer_Tick;
+                    SendExtendDetectSvrTimer.Start();
+
                     CurSelDevice = dev;
                     break;
                 }
             }
+        }
+
+        private void SendExtendDetectSvrTimer_Tick(object sender, EventArgs e)
+        {
+            SendExtendDetectSvrTimer.Stop();
+
+            if (DateTime.Compare(DateTime.Now, SendExtendDetectSvrTime.AddSeconds(SendExtendDetectSvrTimeWaitSec)) > 0)
+            {
+                String strSendData = MakeSignalData(SigColor, prvisflash, prvisextend, prvremainingtime);
+
+                // 신호 연장 인식 서버에 데이터 전달
+                SendExtendDetectServer(strSendData);
+            }
+
+
+
+            SendExtendDetectSvrTimer.Start();
         }
 
         private void Sock_OnSend(AsyncClientSock sender, int bytesSent)
@@ -394,11 +469,13 @@ namespace SCWProxy.Model
             //GlobalVariable.Instance.AppendString($"[{IP}:{Port}]의 접속에 {(connected ? "성공" : "실패")} 했습니다.");
 
             OperMsg = ($"[{CurSelDevice.IP}:{CurSelDevice.Port}]의 접속에 {(connected ? "성공" : "실패")} 했습니다.");
+            LogFile.WriteLog($"[{CurSelDevice.IP}:{CurSelDevice.Port}]의 접속에 {(connected ? "성공" : "실패")} 했습니다.");
+
 
             if (connected && (CurSelDevice.DevType == "027" || CurSelDevice.DevType == "028")) 
             {
                 // 신호제어기 일때만 전송 타이머를 시작한다.
-                SendTimer.Interval = TimeSpan.FromMilliseconds(20);
+                SendTimer.Interval = TimeSpan.FromMilliseconds(100);
                 SendTimer.Tick += SendTimer_Tick;
                 SendTimer.Start();
 
@@ -488,19 +565,24 @@ namespace SCWProxy.Model
             else
             {
                 //GlobalVariable.Instance.AppendString("소켓 연결이 올바르지 않습니다.");
+                LogFile.WriteLog($"[{ CurSelDevice.IP}:{ CurSelDevice.Port}] 소켓 연결이 올바르지 않습니다.");
+
                 System.Diagnostics.Debug.WriteLine("소켓 연결이 올바르지 않습니다.");
             }
         }
 
         private void Sock_OnDisconnect(AsyncClientSock sender)
         {
-            OperMsg = ($"[{SiteName}]의 접속이 종료 되었습니다.");            
+            OperMsg = ($"[{SiteName}]의 접속이 종료 되었습니다.");        
+            LogFile.WriteLog($"[{ CurSelDevice.IP}:{ CurSelDevice.Port}]의 접속이 종료 되었습니다.");
+
         }
 
         public void DisconnectDev()
         {
             SendTimer.Stop();
             RecvTimer.Stop();
+            SendExtendDetectSvrTimer.Stop();
 
             try
             {
@@ -521,8 +603,14 @@ namespace SCWProxy.Model
 
         void ReconnectDev()
         {
-            DisconnectDev();
-            ConnectDev();
+            try
+            {
+                LogFile.WriteLog($"[{ CurSelDevice.IP}:{ CurSelDevice.Port}] 의 신호를 재연결 시도 합니다.");
+                DisconnectDev();
+                ConnectDev();
+            }
+            catch { return; }
+            
         }
 
         #endregion
