@@ -246,9 +246,9 @@ namespace SCWProxy
                 return false;
             }
 
-            if (!CheckPort(DetectSvrPort.ToString()))
+            if (!CheckPort(DetectSvrPort.ToString(), 0, 65536))
             {
-                RadWindow.Alert("보행 안전 검지 모듈의 Port 값을 올바르게 입력하시오. (범위 : 1024 ~ 49151)");
+                RadWindow.Alert("보행 안전 검지 모듈의 Port 값을 올바르게 입력하시오. (범위 : 0 ~ 65536))");
                 return false;
             }
 
@@ -258,9 +258,9 @@ namespace SCWProxy
                 return false;
             }
 
-            if (!CheckPort(SigPort.ToString()))
+            if (!CheckPort(SigPort.ToString(), 0, 65536))
             {
-                RadWindow.Alert("신호 제어기의 Port 값을 올바르게 입력하시오. (범위 : 1024 ~ 49151)");
+                RadWindow.Alert("신호 제어기의 Port 값을 올바르게 입력하시오. (범위 : 0 ~ 65536)");
                 return false;
             }
 
@@ -292,12 +292,12 @@ namespace SCWProxy
             catch { return false; }
         }
 
-        bool CheckPort(string input)
+        bool CheckPort(string input, int start = 1024, int end = 49151)
         {
             try
             {
-                if (!(int.Parse(input) >= 1024 &&
-                    int.Parse(input) <= 49151)) 
+                if (!(int.Parse(input) >= start &&
+                    int.Parse(input) <= end)) 
                 {
                     return false;
                 }
