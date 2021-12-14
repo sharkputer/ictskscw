@@ -1,4 +1,5 @@
-﻿using log4net;
+﻿using IctSkCommon;
+using log4net;
 using SCWSvr.Model;
 using System;
 using System.Collections.Generic;
@@ -17,6 +18,7 @@ namespace SCWSvr.LPR
         public String LPRResult { set; get; }
         public String CarNum { set; get; }
         public String CarType { set; get; }
+        public bool IsSuccess { set; get; }
 
         public double SpentTime { set; get; }
     }
@@ -32,6 +34,8 @@ namespace SCWSvr.LPR
         Queue<DetectInfo> LPRQ = new Queue<DetectInfo>();
         bool IsRunLPR = false;
 
+        string LPRDefault { set; get; }
+
         public LPRManager()
         {
             if(InitLPR() > 0)
@@ -40,6 +44,9 @@ namespace SCWSvr.LPR
                 LPRThread = new Thread(OnLPRRun);
                 LPRThread.Start();
             }
+
+
+            LPRDefault = (AppConfiguration.GetAppConfig("LPRDefault") == null ? "XX가XXXX" : AppConfiguration.GetAppConfig("LPRDefault"));
         }
 
         public void OnLPRRun()
@@ -129,16 +136,18 @@ namespace SCWSvr.LPR
                 LPRData lpr = new LPRData();
                 lpr.LPRRect = new Rectangle(nL, nT, (nR - nL), (nB - nT));
                 lpr.LPRResult = GetResultString(nRes);
+                lpr.IsSuccess = false;
 
                 if (nRes != 0)
                 {
                     lpr.CarNum = new string(pNums);
                     lpr.CarNum = lpr.CarNum.Replace("\0", "");
+                    lpr.IsSuccess = true;
                 }
                 else
                 {
                     // default car num
-                    lpr.CarNum = "XX가XXXX";
+                    lpr.CarNum = LPRDefault;
                 }
                 lpr.CarType = GetCarType(lpr.CarNum);
                 lpr.SpentTime = dSpent;
