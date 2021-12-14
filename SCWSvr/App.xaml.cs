@@ -1,13 +1,9 @@
-﻿using log4net;
+﻿using IctSkCommon.Utils;
+using log4net;
 using log4net.Config;
 using System;
-using System.Collections.Generic;
-using System.Configuration;
-using System.Data;
 using System.IO;
-using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using Telerik.Windows.Controls;
 
@@ -37,11 +33,20 @@ namespace SCWSvr
 
                 if (isCreatedNew)
                 {
-                    GlobalVariable.Instance().Init();
+                    //if (CheckLicense())
+                    if(Security.License.IsCorrectMac("ictsk@4574"))
+                    {
+                        GlobalVariable.Instance().Init();
 
-                    main = new MainWindow();
-                    main.Show();
-                    base.OnStartup(e);
+                        main = new MainWindow();
+                        main.Show();
+                        base.OnStartup(e);
+                    }
+                    else
+                    {
+                        RadWindow.Alert("라이센스 값이 올바르지 않습니다.");
+                    }
+                    
                 }
                 else
                 {
@@ -70,5 +75,7 @@ namespace SCWSvr
             log.Fatal(e.Exception);
             e.Handled = true;
         }
+
+      
     }
 }

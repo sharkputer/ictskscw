@@ -87,6 +87,8 @@ namespace SCWSvr
             if(camInfo != null)
             {
                 _SetRgnWin.Viewer.VideoModel.Connect(camInfo);
+                //_SetRgnWin.Viewer.VideoModel.Connect(camInfo.IP, 554, camInfo.UserID, camInfo.UserPwd, $"{camInfo.DevName}", true);
+                //_SetRgnWin.Viewer.VideoModel.CameraInfo = camInfo;
                 _SetRgnWin.Viewer.VideoModel.ReloadAreaInfo();
             }
         }
@@ -125,8 +127,10 @@ namespace SCWSvr
                         Pt2 = new System.Drawing.Point(init_x + width, init_y),
                         Pt3 = new System.Drawing.Point(init_x + width, init_y + height),
                         Pt4 = new System.Drawing.Point(init_x, init_y + height),
-                        Width = 640,
-                        Height = 480,
+                        //Width = 640,
+                        //Height = 480,
+                        Width = 1920,
+                        Height = 1080,
                         ZoneID = ZoneInfo.LaneArea,
                         LaneID = i + 1
                     };
@@ -143,8 +147,10 @@ namespace SCWSvr
                     Pt2 = new System.Drawing.Point(init_x + width, init_y),
                     Pt3 = new System.Drawing.Point(init_x, init_y),
                     Pt4 = new System.Drawing.Point(init_x + width, init_y),
-                    Width = 640,
-                    Height = 480,
+                    //Width = 640,
+                    //Height = 480,
+                    Width = 1920,
+                    Height = 1080,
                     ZoneID = ZoneInfo.StopLine
                 };
 

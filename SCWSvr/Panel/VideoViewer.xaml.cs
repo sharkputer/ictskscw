@@ -130,7 +130,7 @@ namespace SCWSvr.Panel
 
         private object _decodeLock = new object();
         private IntPtr _dllClassPtr = IntPtr.Zero;
-        public Byte[] pDecData = new Byte[1920 * 1080 * 3]; // Decode Buffer
+        public Byte[] pDecData = new Byte[2592 * 1944 * 3]; // Decode Buffer
         #endregion
 
         public VideoViewerVM(VideoViewer viewer)
@@ -352,7 +352,7 @@ namespace SCWSvr.Panel
 
         public void Disconnect()
         {
-            Debug.WriteLine("Camera Disconnect !!!!");
+           log.Debug("Camera Disconnect !!!!");
 
             if (rtspClient != null)
             {
@@ -574,7 +574,7 @@ namespace SCWSvr.Panel
             InitializeComponent();
             this.DataContext = VideoModel;
 
-            highlightBrush = FindResource("HighLight") as SolidColorBrush;
+            highlightBrush = new SolidColorBrush(Colors.Blue);//FindResource("HighLight") as SolidColorBrush;
         }
 
         public VideoViewer(int index)

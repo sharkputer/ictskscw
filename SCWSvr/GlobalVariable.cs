@@ -184,7 +184,9 @@ namespace SCWSvr
 
         public void LoadSCWSiteInfo()
         {
-            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' ORDER BY site_id ";
+            string SiteServerID = (AppConfiguration.GetAppConfig("SiteServerID") == null ? "40" : AppConfiguration.GetAppConfig("SiteServerID"));
+
+            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' and server_id = '{SiteServerID}' ORDER BY site_id ";
 
             String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
 

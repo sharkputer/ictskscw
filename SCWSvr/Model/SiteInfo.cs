@@ -78,8 +78,15 @@ namespace SCWSvr.Model
         private String ResultDir = "";
         private String CamOrgName = "";
 
+        //private bool IsSaveTemp { get; set; }
+        //private bool IsSaveResult { get; set; }
+
         // Detect Car info
         Dictionary<int, DetectInfo> DetectDic = new Dictionary<int, DetectInfo>();
+
+        //LPR
+        string LPRHeader { set; get; }
+        int LPRLenghtFromEnd { set; get; }
 
         #endregion
 
@@ -119,7 +126,14 @@ namespace SCWSvr.Model
             DeviceList = new ObservableCollection<DeviceInfo>();
 
             _RecvSignalTime = DateTime.Now;
-            SigColor = SignalColor.Signal_Red;            
+            SigColor = SignalColor.Signal_Red;
+
+            //IsSaveTemp = (AppConfiguration.GetAppConfig("SaveTemp") == null ? false : bool.Parse(AppConfiguration.GetAppConfig("SaveTemp")));
+            //IsSaveResult = (AppConfiguration.GetAppConfig("SaveResult") == null ? false : bool.Parse(AppConfiguration.GetAppConfig("SaveResult")));
+            LPRHeader = (AppConfiguration.GetAppConfig("LPRHeader") == null ? "***" : AppConfiguration.GetAppConfig("LPRHeader"));
+            LPRLenghtFromEnd = (AppConfiguration.GetAppConfig("LPRLenghtFromEnd") == null ? 5 : int.Parse(AppConfiguration.GetAppConfig("LPRLenghtFromEnd")));
+
+
         }
 
         public SiteInfo(String siteID)
@@ -132,6 +146,12 @@ namespace SCWSvr.Model
 
             Directory.CreateDirectory(TempDir);
             Directory.CreateDirectory(ResultDir);
+
+            //IsSaveTemp = (AppConfiguration.GetAppConfig("SaveTemp") == null ? false : bool.Parse(AppConfiguration.GetAppConfig("SaveTemp")));
+            //IsSaveResult = (AppConfiguration.GetAppConfig("SaveResult") == null ? false : bool.Parse(AppConfiguration.GetAppConfig("SaveResult")));
+
+            LPRHeader = (AppConfiguration.GetAppConfig("LPRHeader") == null ? "***" : AppConfiguration.GetAppConfig("LPRHeader"));
+            LPRLenghtFromEnd = (AppConfiguration.GetAppConfig("LPRLenghtFromEnd") == null ? 5 : int.Parse(AppConfiguration.GetAppConfig("LPRLenghtFromEnd")));
 
             LoadSiteExtInfo();
         }
@@ -280,17 +300,24 @@ namespace SCWSvr.Model
         {
             bool bRet = false;
 
+
+
+
             // 검지 카메라 찾기
             DeviceInfo camInfo = GetDetectCamInfo();
 
             if (camInfo == null)
                 return false;
 
+
+
             // Default
             String strUri = $"http://{camInfo.IP}/capture/ch1.jpg";
 
             if (camInfo.Maker == "008" || camInfo.Maker == "009")
                 strUri = $"http://{camInfo.IP}/snapshot/1/snapshot.jpg";
+
+
 
             _RecvImageTime = DateTime.Now;
             CamOrgName = TempDir + _RecvImageTime.ToString("yyyy_MM_dd_HH_mm_ss") + ".jpg";           
@@ -303,9 +330,23 @@ namespace SCWSvr.Model
                     client.Headers[HttpRequestHeader.ContentType] = "image/jpeg";
                     client.TimeOut = 3000;
 
+
+
                     //Byte[] data = await client.DownloadDataTaskAsync(strUri);
                     //File.WriteAllBytes(CamOrgName, data);
+
+                    //if (IsSaveTemp)
+                    //{
+                    //    await client.DownloadFileTaskAsync(strUri, CamOrgName);
+                    //}
+
+                    log.Debug($"{SiteID} LOG URI {strUri}, NAME {CamOrgName}");
+
+
                     await client.DownloadFileTaskAsync(strUri, CamOrgName);
+
+                    log.Debug($"{SiteID} LOG CAP END");
+
 
                     bRet = true;
                 }
@@ -432,6 +473,12 @@ namespace SCWSvr.Model
 
                     // AI Result - Json
                     string AIResultFile = orgFilePath + "_AI_Result.json";
+
+                    //if (IsSaveResult)
+                    //{
+                    //    File.WriteAllText(AIResultFile, strRet);
+                    //}
+
                     File.WriteAllText(AIResultFile, strRet);
 
                     JObject aiRet = JObject.Parse(strRet);
@@ -492,9 +539,26 @@ namespace SCWSvr.Model
                                     dt.IsChange = true;
 
                                     string strCropFile = orgFilePath + $"_Lane{nLane}_LPR.jpg";
-                                    ImageUtils.ScaleUpCropImageFile(CamOrgName, strCropFile, dt.CarBoundary.Value);
+
+                                    //if (IsSaveResult)
+                                    //{
+                                    //    ImageUtils.ScaleUpCropImageFile(CamOrgName, strCropFile, dt.CarBoundary.Value);
+
+                                    //}
+
+                                    Utils.ImageUtils.ScaleUpCropImageFile(CamOrgName, strCropFile, dt.CarBoundary.Value);
+
+
                                     string strBackFile = orgFilePath + $"_Lane{nLane}_Back.jpg";
-                                    ImageUtils.DrawImage(CamOrgName, strBackFile, dt, s.LT, s.RT);
+
+                                    //if (IsSaveResult)
+                                    //{
+                                    //    ImageUtils.DrawImage(CamOrgName, strBackFile, dt, s.LT, s.RT);
+
+                                    //}
+
+                                    Utils.ImageUtils.DrawImage(CamOrgName, strBackFile, dt, s.LT, s.RT);
+
 
                                     dt.LPRImageFilename = strCropFile;
                                     dt.BackImageFilename = strBackFile;                                    
@@ -510,7 +574,13 @@ namespace SCWSvr.Model
                     }
 
                     string strResultFile = orgFilePath + "_Result.jpg";
-                    ImageUtils.DrawAllRectImage(CamOrgName, strResultFile, DetectDic, s.LT, s.RT);
+                    //if (IsSaveResult)
+                    //{
+                    //    ImageUtils.DrawAllRectImage(CamOrgName, strResultFile, DetectDic, s.LT, s.RT);
+
+                    //}
+                    Utils.ImageUtils.DrawAllRectImage(CamOrgName, strResultFile, DetectDic, s.LT, s.RT);
+
                 }
             }
             catch (Exception ex)
@@ -721,7 +791,17 @@ namespace SCWSvr.Model
 
             Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
             Road["Road_pic"] = Convert.ToBase64String(imgData);
-            Road["Road_text"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
+            //Road["Road_text"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
+
+            if (detectInfo.LPRResult.IsSuccess)
+            {
+                string LPRText = $"{LPRHeader}{detectInfo.LPRResult.CarNum.Substring(detectInfo.LPRResult.CarNum.Length - LPRLenghtFromEnd)}";
+                Road["Road_text"] = Convert.ToBase64String(Encoding.Default.GetBytes(LPRText));
+            }
+            else
+            {
+                Road["Road_text"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
+            }
 
             RoadArray.Add(Road);
 
@@ -745,12 +825,20 @@ namespace SCWSvr.Model
         #region [ Detect Func ]
         public async Task DetectFunc(int nDetectCount)
         {
+            log.Debug($"{SiteID} LOG 1");
+
             OperMsg = $"{nDetectCount}차 단속을 시작 합니다. [사진 캡처]";
             log.Debug($"{SiteID} " + OperMsg);
 
+            log.Debug($"{SiteID} LOG 2");
+
+
             // 현재 이미지 Capture
             bool tf = await GetCaptureImage();
-            
+
+            log.Debug($"{SiteID} LOG end");
+
+
             if (!tf)
             {
                 OperMsg = "이미지를 얻는데 실패했습니다.";
