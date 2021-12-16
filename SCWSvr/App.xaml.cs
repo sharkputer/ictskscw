@@ -33,20 +33,27 @@ namespace SCWSvr
 
                 if (isCreatedNew)
                 {
-                    //if (CheckLicense())
-                    if(Security.License.IsCorrectMac("ictsk@4574"))
-                    {
-                        GlobalVariable.Instance().Init();
+                    // 라이센스 기능 사용
+                    //if(Security.License.IsCorrectMac("ictsk@4574"))
+                    //{
+                    //    GlobalVariable.Instance().Init();
 
-                        main = new MainWindow();
-                        main.Show();
-                        base.OnStartup(e);
-                    }
-                    else
-                    {
-                        RadWindow.Alert("라이센스 값이 올바르지 않습니다.");
-                    }
-                    
+                    //    main = new MainWindow();
+                    //    main.Show();
+                    //    base.OnStartup(e);
+                    //}
+                    //else
+                    //{
+                    //    RadWindow.Alert("라이센스 값이 올바르지 않습니다.");
+                    //}
+
+
+                    // 라이센스 기능 미사용
+                    GlobalVariable.Instance().Init();
+
+                    main = new MainWindow();
+                    main.Show();
+                    base.OnStartup(e);
                 }
                 else
                 {
