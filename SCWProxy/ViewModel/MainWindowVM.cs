@@ -269,7 +269,7 @@ namespace SCWProxy.ViewModel
         {
             IsExtendMode = Visibility.Visible;
 
-            TitleName = $"신호제어기 연동 모듈 (v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major}.{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Minor})";
+            TitleName = $"신호제어기 연동 모듈 V{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major}.{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Minor}";
 
             MainWidth = 450;
             MainHeight = 350;
