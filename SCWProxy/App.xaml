@@ -8,11 +8,11 @@
                 <ResourceDictionary Source="/Telerik.Windows.Themes.Green;component/Themes/Telerik.Windows.Controls.Navigation.xaml" />
                 <ResourceDictionary Source="/Telerik.Windows.Themes.Green;component/Themes/Telerik.Windows.Controls.GridView.xaml" />
                 <!-- User Color Brushes -->
-                <ResourceDictionary Source="pack://application:,,,/SCWProxy;component/Styles/MyColors.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/신호제어기 연동 모듈 V1.0;component/Styles/MyColors.xaml" />
                 <!-- Button Style -->
-                <ResourceDictionary Source="pack://application:,,,/SCWProxy;component/Styles/ButtonStyles.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/신호제어기 연동 모듈 V1.0;component/Styles/ButtonStyles.xaml" />
                 <!-- ListBox Style -->
-                <ResourceDictionary Source="pack://application:,,,/SCWProxy;component/Styles/ListBoxStyle.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/신호제어기 연동 모듈 V1.0;component/Styles/ListBoxStyle.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style TargetType="local:MainWindow" BasedOn="{StaticResource RadWindowStyle}" />
         </ResourceDictionary>
