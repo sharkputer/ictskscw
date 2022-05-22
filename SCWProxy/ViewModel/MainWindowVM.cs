@@ -161,6 +161,20 @@ namespace SCWProxy.ViewModel
             set { _IsExtendMode = value; OnPropertyChanged("IsExtendMode"); }
         }
 
+        bool _IsDefaultModeEnable = false;
+        public bool IsDefaultModeEnable
+        {
+            get { return _IsDefaultModeEnable; }
+            set { _IsDefaultModeEnable = value; OnPropertyChanged("IsDefaultModeEnable"); }
+        }
+
+        bool _IsExtendModeEnable = false;
+        public bool IsExtendModeEnable
+        {
+            get { return _IsExtendModeEnable; }
+            set { _IsExtendModeEnable = value; OnPropertyChanged("IsExtendModeEnable"); }
+        }
+
         private RelayCommand<MainWindow> _LocalSettingCommand;
         public RelayCommand<MainWindow> LocalSettingCommand
         {
@@ -254,6 +268,7 @@ namespace SCWProxy.ViewModel
         void InitNormal()
         {
             IsDefaultMode = Visibility.Visible;
+            IsDefaultModeEnable = true;
 
             TitleName = "교통신호 연계 서버 (V1.0 - 202011)";
 
@@ -268,8 +283,9 @@ namespace SCWProxy.ViewModel
         void InitExtend()
         {
             IsExtendMode = Visibility.Visible;
+            IsExtendModeEnable = true;
 
-            TitleName = $"신호제어기 연동 모듈 V{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major}.{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Minor}";
+            TitleName = $"신호제어기 연동 모듈 (v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major}.{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Minor})";
 
             MainWidth = 450;
             MainHeight = 350;
@@ -292,6 +308,8 @@ namespace SCWProxy.ViewModel
             _PassnetServer.MaxConnect = 1000;
             _PassnetServer.Port = GlobalVariable.Instance.WebSvrPort;
             _PassnetServer.Start();
+
+            LogFile.WriteLog($"패스넷 서버 시작 포트 : {GlobalVariable.Instance.WebSvrPort}");
         }
 
         public void DestroyServer()

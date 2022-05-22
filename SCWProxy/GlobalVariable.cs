@@ -61,7 +61,8 @@ namespace SCWProxy
 
         public ServerInfo CudoIntellivixModule { set; get; }
         public ServerInfo SCWServer { set; get; }
-        public ServerInfo ExtendDetectServer { get; set;  }
+        public ServerInfo ThisServer { set; get; }
+        public ServerInfo ExtendDetectServer { get; set; } = new ServerInfo();
 
         public bool IsUseExtend { get; set; } = false;
         #endregion
@@ -241,11 +242,21 @@ namespace SCWProxy
                 SCWServer.Port = 9874;
             }
 
+            try
+            {
+                String ThisSvrId = (AppConfiguration.GetAppConfig("ThisID") == null ? "0" : AppConfiguration.GetAppConfig("ThisID"));
+                ThisServer = GetServerInfo(ThisSvrId);
+                WebSvrPort = ThisServer.Port;
+            }
+            catch { }
+            
+
         }
 
         public void LoadSCWSiteInfo()
         {
-            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' ORDER BY site_id ";
+            string ThisID = (AppConfiguration.GetAppConfig("ThisID") == null ? "0" : AppConfiguration.GetAppConfig("ThisID"));
+            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' AND server_id ='{ThisID}' ORDER BY site_id ";
 
             String strCon = GlobalVariable.Instance.DBInfo.GetConnectString();
 
