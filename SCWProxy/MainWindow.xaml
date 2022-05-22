@@ -107,7 +107,8 @@
     </telerik:RadWindow.Resources>
 
     <Grid>
-        <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsDefaultMode}">
+        <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsDefaultMode}"
+              IsEnabled="{Binding ElementName=MainWin, Path=DataContext.IsDefaultModeEnable}">
             
             <telerik:RadGridView Margin="5, 2, 5, 5" Grid.Row="1" 
                              RowIndicatorVisibility="Collapsed"
@@ -164,7 +165,8 @@
 
         </Grid>
 
-        <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}">
+        <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}"
+              IsEnabled="{Binding ElementName=MainWin, Path=DataContext.IsExtendModeEnable}">
             <StackPanel Orientation="Vertical"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center">
@@ -229,14 +231,14 @@
                                         Margin="10"
                                         Grid.Column="0">
                                 <TextBlock Text="IP : "/>
-                                <TextBlock Text="{Binding ElementName=MainWin, Path=DataContext.SigIP}"/>
+                                <TextBlock Text="{Binding ElementName=MainWin, Path=DataContext.SigIP, Mode=OneWayToSource}"/>
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal"
                                         Margin="10"
                                         Grid.Column="1">
                                 <TextBlock Text="Port : "/>
-                                <TextBlock Text="{Binding ElementName=MainWin, Path=DataContext.SigPort}"/>
+                                <TextBlock Text="{Binding ElementName=MainWin, Path=DataContext.SigPort, Mode=OneWayToSource}"/>
                             </StackPanel>
 
                         </Grid>

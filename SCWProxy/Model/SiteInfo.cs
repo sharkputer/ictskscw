@@ -14,6 +14,7 @@ using MySql.Data.MySqlClient;
 using IctSkCommon;
 using System.Windows.Threading;
 using IctSkCommon.Utils;
+using System.Runtime.InteropServices;
 
 namespace SCWProxy.Model
 {
@@ -143,12 +144,12 @@ namespace SCWProxy.Model
                     ret = await client.UploadStringTaskAsync(new Uri(uri), jsonData);
                 }
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 LogFile.WriteLog($"[SendJsonData] uri={uri} => {ex.Message}");
                 return "";
             }
-            
+
 
             return ret;
         }
@@ -180,17 +181,19 @@ namespace SCWProxy.Model
 
         public async void SignalChange(SignalColor color)
         {
+            OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}, Time => {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}";
+
             if (SigColor == color)
                 return;
 
-            OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}";
+            
 
             SigColor = color;
 
             // 전광판에 데이터 전달
             foreach (DeviceInfo d in DeviceList)
             {
-                if (d.DevType == "006" || d.DevType == "020" || d.DevType == "021" ) // 스마트횡단보도용 전광판(006), DFS 전광판(020), 보행신호처리 세로전광판(021)
+                if (d.DevType == "006" || d.DevType == "020" || d.DevType == "021") // 스마트횡단보도용 전광판(006), DFS 전광판(020), 보행신호처리 세로전광판(021)
                 {
                     String ledUrl = $"http://{d.IP}:{d.Port}";
                     JObject obj = new JObject();
@@ -198,7 +201,7 @@ namespace SCWProxy.Model
 
                     String strRet = await SendJsonData(ledUrl, obj.ToString(Newtonsoft.Json.Formatting.Indented));
 
-                    if(strRet == "")
+                    if (strRet == "")
                         LogFile.WriteLog($"[{SiteName}]" + strRet + " " + ledUrl);
                 }
             }
@@ -210,6 +213,8 @@ namespace SCWProxy.Model
 
             // 쿠도 모듈에 데이터 전달
             SendCudoModule(strSendData);
+
+            
         }
 
         public async void SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime)
@@ -300,7 +305,7 @@ namespace SCWProxy.Model
 
         public int UnauthorizedCrossing(String strIP)
         {
-            OperMsg = $"=> 안전영역감지 이벤트 발생!!"; 
+            OperMsg = $"=> 안전영역감지 이벤트 발생!!";
 
             LogFile.WriteLog($"[{SiteName}] => 안전영역감지 이벤트 발생!!");
             int nRet = 0;
@@ -352,11 +357,17 @@ namespace SCWProxy.Model
 
         DispatcherTimer RecvTimer = new DispatcherTimer();
         DateTime RecvTime = DateTime.Now;
-        int RecvWaitTimeSec = 5;
+        int RecvWaitTimeSec = 300;
 
         DispatcherTimer SendExtendDetectSvrTimer = new DispatcherTimer();
         DateTime SendExtendDetectSvrTime = DateTime.Now;
         int SendExtendDetectSvrTimeWaitSec = 50;
+
+        bool IsExtendDevice = false;
+
+        //한 패킷에 전체 데이터를 보내지 않을 경우가 대다수이므로 전에 패킷을 저장 (hex 문자열 형태)
+        // EX) 0A7E
+        byte[] RecvPrvData = null;
 
         public void ConnectDev()
         {
@@ -382,10 +393,15 @@ namespace SCWProxy.Model
                     RecvTimer.Tick += RecvTimer_Tick;
                     RecvTimer.Start();
 
+                    if (dev.DevType == "027" /*|| CurSelDevice.DevType == "028"*/)
+                    {
+                        IsExtendDevice = true;
+                        SendExtendDetectSvrTimer.Interval = TimeSpan.FromSeconds(1);
+                        SendExtendDetectSvrTimer.Tick += SendExtendDetectSvrTimer_Tick;
+                        SendExtendDetectSvrTimer.Start();
+                    }
 
-                    SendExtendDetectSvrTimer.Interval = TimeSpan.FromSeconds(1);
-                    SendExtendDetectSvrTimer.Tick += SendExtendDetectSvrTimer_Tick;
-                    SendExtendDetectSvrTimer.Start();
+                        
 
                     CurSelDevice = dev;
                     break;
@@ -396,6 +412,7 @@ namespace SCWProxy.Model
         private void SendExtendDetectSvrTimer_Tick(object sender, EventArgs e)
         {
             SendExtendDetectSvrTimer.Stop();
+
 
             if (DateTime.Compare(DateTime.Now, SendExtendDetectSvrTime.AddSeconds(SendExtendDetectSvrTimeWaitSec)) > 0)
             {
@@ -417,51 +434,135 @@ namespace SCWProxy.Model
 
         private void Sock_OnReceive(AsyncClientSock sender, byte[] receiveData, int nLen)
         {
-            string hex = BitConverter.ToString(receiveData).Replace("-", " ");
-
-            if (receiveData[0] == 0x54)
+            try
             {
-                // 비원 이미지 처리
-                hex = Encoding.Default.GetString(receiveData);
-
-                string [] sp = hex.Split(new string[] { "=" }, StringSplitOptions.RemoveEmptyEntries);
-                if(sp.Length > 1)
-                {
-                    string signal = sp[1];
-                    if(signal[0] =='1')
-                    {
-                        // 적색
-                        SignalChange(SignalColor.Signal_Red);
-                    }
-                    else if(signal[3] == '1')
-                    {
-                        // 녹색
-                        SignalChange(SignalColor.Signal_Green);
-                    }
-                }
-            }
-            else if(receiveData[0] == 0x7E && receiveData[1] == 0x7E)
-            {
-                // 한국 전기 교통 신호제어기 처리
-                SignalColor color = receiveData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
-                bool isflash = receiveData[7] == 0x10 ? true : false;
-                bool isextend = receiveData[8] == 0x10 ? true : false;
-                int remainingtime = receiveData[6];
-
-                if (color != SigColor ||
-                    isflash != prvisflash ||
-                    isextend != prvisextend ||
-                    remainingtime != prvremainingtime)
-                {
-                    SignalChange(color, isflash, isextend, remainingtime);
-                }
-
                 RecvTime = DateTime.Now;
+
+                byte[] RecvData;
+                if (RecvPrvData != null)
+                {
+                    RecvData = new byte[RecvPrvData.Length + nLen];
+
+                    Buffer.BlockCopy(RecvPrvData, 0, RecvData, 0, RecvPrvData.Length);
+                    Buffer.BlockCopy(receiveData, 0, RecvData, RecvPrvData.Length, nLen);
+                }
+                else
+                {
+                    RecvData = new byte[nLen];
+                    Buffer.BlockCopy(receiveData, 0, RecvData, 0, nLen);
+                }
+
+                string hexstr = BitConverter.ToString(RecvData).Replace("-", " ");
+                System.Diagnostics.Debug.WriteLine("Recv Data =>" + hexstr);
+
+
+                int pos = 0;
+
+                // 비원 이미지 처리
+
+                while (true)
+                {
+                    pos = BytePatternSearch(RecvData, new byte[5] { 0x54, 0x53, 0x30, 0x31, 0x3D }); // TS01=
+                    if ((pos != -1) && ((pos + 11) <= RecvData.Length))
+                    {
+                        byte[] RealData = new byte[11];
+                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
+
+                        string hex = Encoding.Default.GetString(RealData);
+
+                        string[] sp = hex.Split(new string[] { "=" }, StringSplitOptions.RemoveEmptyEntries);
+                        if (sp.Length > 1)
+                        {
+                            string signal = sp[1];
+                            if (signal[0] == '1')
+                            {
+                                // 적색
+                                SignalChange(SignalColor.Signal_Red);
+
+                                // 사이트명이 같은 곳의 신호 또한 변경
+                                foreach (SiteInfo site in GlobalVariable.Instance.Sites)
+                                {
+                                    if (SiteName == site.SiteName)
+                                    {
+                                        site.SignalChange(SignalColor.Signal_Red);
+                                    }
+                                }
+                            }
+                            else if (signal[3] == '1')
+                            {
+                                // 녹색
+                                SignalChange(SignalColor.Signal_Green);
+
+                                // 사이트명이 같은 곳의 신호 또한 변경
+                                foreach (SiteInfo site in GlobalVariable.Instance.Sites)
+                                {
+                                    if (SiteName == site.SiteName)
+                                    {
+                                        site.SignalChange(SignalColor.Signal_Green);
+                                    }
+                                }
+                            }
+                        }
+
+                        //RecvPrvData = null;
+                        //return;
+                        byte[] TempArray = new byte[RecvData.Length - (pos + 11)];
+                        Buffer.BlockCopy(RecvData, pos + 11, TempArray, 0, TempArray.Length);
+
+                        RecvData = new byte[TempArray.Length];
+                        Buffer.BlockCopy(TempArray, 0, RecvData, 0, RecvData.Length);
+
+
+                    }
+                    else
+                    {
+                        RecvPrvData = new byte[RecvData.Length];
+                        Buffer.BlockCopy(RecvData, 0, RecvPrvData, 0, RecvData.Length);
+                        break;                     
+                    }
+                }
+
+
+                // 한국 전기 교통 신호제어기 처리
+
+                if (IsExtendDevice)
+                {
+                    pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
+                    if (pos != -1)
+                    {
+                        if ((pos + 11) <= RecvData.Length)
+                        {
+                            byte[] RealData = new byte[11];
+                            Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
+
+                            // 비원 이미지 처리
+                            SignalColor color = RealData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
+                            bool isflash = RealData[7] == 0x10 ? true : false;
+                            bool isextend = RealData[8] == 0x10 ? true : false;
+                            int remainingtime = RealData[6];
+
+                            if (color != SigColor ||
+                                isflash != prvisflash ||
+                                isextend != prvisextend ||
+                                remainingtime != prvremainingtime)
+                            {
+                                SignalChange(color, isflash, isextend, remainingtime);
+                            }
+
+                            RecvPrvData = null;
+                            return;
+                        }
+                    }
+                }
+
+                
             }
-
-            System.Diagnostics.Debug.WriteLine("Recv Data =>" + hex);
-
-            //GlobalVariable.Instance.AppendString("Recv Data =>" + hex);
+            catch(Exception ex)
+            {
+                LogFile.WriteLog($"Sock_OnReceive Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
+                return;
+            }
+            
         }
 
         private void Sock_OnConnect(AsyncClientSock sender, bool connected)
@@ -472,7 +573,7 @@ namespace SCWProxy.Model
             LogFile.WriteLog($"[{CurSelDevice.IP}:{CurSelDevice.Port}]의 접속에 {(connected ? "성공" : "실패")} 했습니다.");
 
 
-            if (connected && (CurSelDevice.DevType == "027" || CurSelDevice.DevType == "028")) 
+            if (connected && (CurSelDevice.DevType == "027" /*|| CurSelDevice.DevType == "028"*/)) 
             {
                 // 신호제어기 일때만 전송 타이머를 시작한다.
                 SendTimer.Interval = TimeSpan.FromMilliseconds(100);
@@ -611,6 +712,61 @@ namespace SCWProxy.Model
             }
             catch { return; }
             
+        }
+
+        #endregion
+
+        #region [ Byte Array to Hex String ]
+
+        //private static readonly uint[] _lookup32Unsafe = CreateLookup32Unsafe();
+        //private unsafe static readonly uint* _lookup32UnsafeP = (uint*)GCHandle.Alloc(_lookup32Unsafe, GCHandleType.Pinned).AddrOfPinnedObject();
+
+        //private static uint[] CreateLookup32Unsafe()
+        //{
+        //    var result = new uint[256];
+        //    for (int i = 0; i < 256; i++)
+        //    {
+        //        string s = i.ToString("X2");
+        //        if (BitConverter.IsLittleEndian)
+        //            result[i] = ((uint)s[0]) + ((uint)s[1] << 16);
+        //        else
+        //            result[i] = ((uint)s[1]) + ((uint)s[0] << 16);
+        //    }
+        //    return result;
+        //}
+
+        //public unsafe static string ByteArrayToHexViaLookup32Unsafe(byte[] bytes)
+        //{
+        //    var lookupP = _lookup32UnsafeP;
+        //    var result = new char[bytes.Length * 2];
+        //    fixed (byte* bytesP = bytes)
+        //    fixed (char* resultP = result)
+        //    {
+        //        uint* resultP2 = (uint*)resultP;
+        //        for (int i = 0; i < bytes.Length; i++)
+        //        {
+        //            resultP2[i] = lookupP[bytesP[i]];
+        //        }
+        //    }
+        //    return new string(result);
+        //}
+
+        public static int BytePatternSearch(byte[] src, byte[] pattern)
+        {
+            int maxFirstCharSlot = src.Length - pattern.Length + 1;
+            for (int i = 0; i < maxFirstCharSlot; i++)
+            {
+                if (src[i] != pattern[0]) // compare only first byte
+                    continue;
+
+                // found a match on first byte, now try to match rest of the pattern
+                for (int j = pattern.Length - 1; j >= 1; j--)
+                {
+                    if (src[i + j] != pattern[j]) break;
+                    if (j == 1) return i;
+                }
+            }
+            return -1;
         }
 
         #endregion
