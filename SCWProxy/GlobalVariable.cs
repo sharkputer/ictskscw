@@ -65,7 +65,6 @@ namespace SCWProxy
         public ServerInfo ExtendDetectServer { get; set; } = new ServerInfo();
 
         public bool IsUseExtend { get; set; } = false;
-        public bool IsUseCudo { get; set; } = false;
         #endregion
 
         private GlobalVariable()
@@ -221,9 +220,6 @@ namespace SCWProxy
 
         public void LoadServerInfo()
         {
-            try { IsUseCudo = bool.Parse((AppConfiguration.GetAppConfig("IsUseCudo") == null ? "false" : AppConfiguration.GetAppConfig("IsUseCudo"))); }
-            catch { IsUseCudo = false; }
-
             String cudoId = (AppConfiguration.GetAppConfig("Intellivix") == null ? "0" : AppConfiguration.GetAppConfig("Intellivix"));
             CudoIntellivixModule = GetServerInfo(cudoId);
 
