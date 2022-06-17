@@ -1,4 +1,6 @@
-﻿using IctSkCommon.Utils;
+﻿using IctSkCommon;
+using IctSkCommon.Display;
+using IctSkCommon.Utils;
 using log4net;
 using log4net.Config;
 using System;
@@ -24,8 +26,14 @@ namespace SCWSvr
             string mutexName = "SCWSvr";
             bool isCreatedNew = false;
 
-            log.Info("프로그램을 시작 합니다.");
+            LogFile.WriteLog("프로그램을 시작 합니다.");
             MainWindow main = null;
+
+            int minThreads = 0;
+            try { minThreads = int.Parse(AppConfiguration.GetAppConfig("MinTaskCount") ?? "1000"); ThreadPool.SetMinThreads(minThreads, minThreads); }
+            catch { ThreadPool.SetMinThreads(1000, 1000); }
+
+            LocalizationManager.Manager = new TelerikLocalization.KR();
 
             try
             {
@@ -57,7 +65,7 @@ namespace SCWSvr
                 }
                 else
                 {
-                    log.Error("이미 프로그램이 실행 중 입니다.");
+                    LogFile.WriteLog("이미 프로그램이 실행 중 입니다.");
                     RadWindow.Alert("이미 프로그램이 실행중 입니다.");
 
                     Application.Current.Shutdown();
@@ -65,7 +73,7 @@ namespace SCWSvr
             }
             catch (Exception ex)
             {
-                log.Error(ex);
+                LogFile.WriteLog($"< OnStartup Error >\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
 
                 if (main != null)
                     main.CloseModel();
@@ -79,7 +87,7 @@ namespace SCWSvr
 
         private void Dispatcher_UnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
         {
-            log.Fatal(e.Exception);
+            LogFile.WriteLog($"< Dispatcher_UnhandledException Error >\n(Message)\n{e.Exception.Message}\n(StackTrace)\n{e.Exception.StackTrace}");
             e.Handled = true;
         }
 

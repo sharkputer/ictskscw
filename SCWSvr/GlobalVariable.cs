@@ -1,17 +1,112 @@
 ﻿using IctSkCommon;
+using IctSkCommon.Utils;
 using log4net;
 using MySql.Data.MySqlClient;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SCWSvr.LPR;
 using SCWSvr.Model;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace SCWSvr
 {
+    public static class PathInfo
+    {
+        public static class DBBackup
+        {
+            #region [ Prop ]
+
+            public static readonly string Folder = $@"{AppDomain.CurrentDomain.BaseDirectory}\DBBackup";
+
+            #endregion
+
+            #region [ Func ]
+
+            public static void ConfirmInit()
+            {
+                ServerInfo.ConfirmInit();
+                SiteInfo.ConfirmInit();
+            }
+
+            #endregion
+
+            #region [ Class ]
+
+            public static class ServerInfo
+            {
+                #region [ Prop ]
+
+                public static readonly string Folder = $@"{DBBackup.Folder}\ServerInfo";
+                public static readonly string ServerInfoJson = $@"{Folder}\ServerInfo.json";
+
+                #endregion
+
+                #region [ Func ]
+
+                public static void ConfirmInit()
+                {
+                    ConfirmAndCreateFolder(Folder);
+                    ConfirmAndCreateWriteFile(ServerInfoJson, new JObject().ToString());
+                }
+
+                #endregion
+
+            }
+
+            public static class SiteInfo
+            {
+                #region [ Prop ]
+
+                public static readonly string Folder = $@"{DBBackup.Folder}\SiteInfo";
+                public static readonly string SiteInfoJson = $@"{Folder}\SiteInfo.json";
+
+                #endregion
+
+                #region [ Func ]
+
+                public static void ConfirmInit()
+                {
+                    ConfirmAndCreateFolder(Folder);
+                    ConfirmAndCreateWriteFile(SiteInfoJson, new JObject().ToString());
+                }
+
+                #endregion
+            }
+
+            #endregion
+        }
+
+        public static void ConfirmAndCreateFolder(string Path)
+        {
+            if (Directory.Exists(Path) == false)
+                Directory.CreateDirectory(Path);
+        }
+
+        public static void ConfirmAndDeleteFolder(string Path)
+        {
+            if (Directory.Exists(Path))
+                Directory.Delete(Path, true);
+        }
+
+        public static void ConfirmAndCreateWriteFile(string path, string write)
+        {
+            if (File.Exists(path) == false)
+                File.WriteAllText(path, write);
+        }
+
+        public static void ConfirmAndDeleteFile(string path)
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
     public enum SignalColor
     {
         Signal_Red = 0,
@@ -80,6 +175,7 @@ namespace SCWSvr
 
         public void Init()
         {
+            PathInfo.DBBackup.ConfirmInit();
 
             DBInfo.LoadDBInfo();
 
@@ -157,7 +253,7 @@ namespace SCWSvr
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return null;
             }
 
@@ -166,19 +262,65 @@ namespace SCWSvr
 
         public void LoadServerInfo()
         {
-            String IctSkAoModuleId = (AppConfiguration.GetAppConfig("AIModule") == null ? "0" : AppConfiguration.GetAppConfig("AIModule"));
-            IctSkAIModule = GetServerInfo(IctSkAoModuleId);
+            String IctSkAIModuleId = (AppConfiguration.GetAppConfig("AIModule") == null ? "0" : AppConfiguration.GetAppConfig("AIModule"));
+            IctSkAIModule = GetServerInfo(IctSkAIModuleId);
 
             if (IctSkAIModule == null)
             {
-                // Default Cudo Info
-                IctSkAIModule = new ServerInfo();
-                IctSkAIModule.IP = "127.0.0.1";
-                IctSkAIModule.Port = 9874;
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                if (Sinfo.ContainsKey(nameof(IctSkAIModule)))
+                {
+                    LogFile.WriteLog("Load Save Data => IctSkAIModule");
+                    IctSkAIModule = JsonConvert.DeserializeObject<ServerInfo>(Sinfo[nameof(IctSkAIModule)].ToString());
+                }
+                else
+                {
+                    // Default IctSkAIModule Info
+                    IctSkAIModule = new ServerInfo();
+                    IctSkAIModule.IP = "127.0.0.1";
+                    IctSkAIModule.Port = 9874;
+                }
+            }
+            else
+            {
+                // IctSkAIModule 정보 백업
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+                Sinfo[nameof(IctSkAIModule)] = JObject.Parse(JsonConvert.SerializeObject(IctSkAIModule));
+                File.WriteAllText(path, Sinfo.ToString());
             }
 
             String ClientId = (AppConfiguration.GetAppConfig("Client") == null ? "0" : AppConfiguration.GetAppConfig("Client"));
             ClientInfo = GetServerInfo(ClientId);
+
+            if (ClientInfo == null)
+            {
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                if (Sinfo.ContainsKey(nameof(ClientInfo)))
+                {
+                    LogFile.WriteLog("Load Save Data => ClientInfo");
+                    ClientInfo = JsonConvert.DeserializeObject<ServerInfo>(Sinfo[nameof(ClientInfo)].ToString());
+                }
+                else
+                {
+                    // Default ClientInfo Info
+                    ClientInfo = new ServerInfo();
+                    ClientInfo.IP = "127.0.0.1";
+                    ClientInfo.Port = 8000;
+                }
+            }
+            else
+            {
+                // ClientInfo 정보 백업
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+                Sinfo[nameof(ClientInfo)] = JObject.Parse(JsonConvert.SerializeObject(ClientInfo));
+                File.WriteAllText(path, Sinfo.ToString());
+            }
 
         }
 
@@ -232,12 +374,51 @@ namespace SCWSvr
                         conn.Close();
                     }
                 }
+
+                // 사이트 데이터 백업
+                SaveSiteData();
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog("Load Save Data => LoadSCWSiteInfo");
+
+                string path = PathInfo.DBBackup.SiteInfo.SiteInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                Sites.Clear();
+
+                if (Sinfo.ContainsKey(nameof(Sites)))
+                {
+                    JArray sinfos = JArray.Parse(Sinfo[nameof(Sites)].ToString());
+
+                    foreach (JObject sinfo in sinfos)
+                    {
+                        SiteInfo site = new SiteInfo();
+                        site.Deserialize(sinfo);
+
+                        Sites.Add(site);
+                    }
+                }
                 return;
             }
+        }
+
+        public void SaveSiteData()
+        {
+            // 사이트 데이터 백업
+            string path = PathInfo.DBBackup.SiteInfo.SiteInfoJson;
+            JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+            JArray sinfos = new JArray();
+            foreach (SiteInfo sinfo in Sites)
+            {
+                sinfos.Add(sinfo.Serialize());
+            }
+
+            Sinfo[nameof(Sites)] = sinfos;
+
+            File.WriteAllText(path, Sinfo.ToString());
         }
 
         public void LoadSCWDeviceInfo(SiteInfo site)
@@ -298,7 +479,7 @@ namespace SCWSvr
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return;
             }
         }
@@ -307,16 +488,25 @@ namespace SCWSvr
         public void AddSiteInfo(SiteInfo s)
         {
             // DB에 사이트 정보 Insert 
-            InsertSiteToDB(s);
+            if (InsertSiteToDB(s))
+            {
+                Sites.Add(s);
 
-            Sites.Add(s);
+                SaveSiteData();
+            }
+
+
         }
 
         public void DeleteSiteInfo(SiteInfo s)
         {
-            DeleteSiteToDB(s);
+            if (DeleteSiteToDB(s))
+            {
+                Sites.Remove(s);
 
-            Sites.Remove(s);
+                SaveSiteData();
+            }
+
         }
 
         public bool InsertSiteToDB(SiteInfo s)
@@ -341,14 +531,22 @@ namespace SCWSvr
 
         public void AddDevInfo(SiteInfo s, DeviceInfo dev)
         {
-            InsertDevsToDB(dev);
-            s.DeviceList.Add(dev);
+            if (InsertDevsToDB(dev))
+            {
+                s.DeviceList.Add(dev);
+
+                SaveSiteData();
+            }
         }
 
         public void DelDevInfo(SiteInfo s, DeviceInfo dev)
         {
-            DeleteDevToDB(dev);
-            s.DeviceList.Remove(dev);
+            if (DeleteDevToDB(dev))
+            {
+                s.DeviceList.Remove(dev);
+
+                SaveSiteData();
+            }
         }
 
         public bool InsertDevsToDB(DeviceInfo dev)
@@ -376,7 +574,7 @@ namespace SCWSvr
             }
             catch (Exception ex)
             {
-                log.Error($"query ===> {strQuery} : {ex.Message}");
+                LogFile.WriteLog($"query ===> {strQuery} : {ex.Message}");
                 return false;
             }
             return bRet;
@@ -416,7 +614,7 @@ namespace SCWSvr
                 }
                 catch (Exception ex)
                 {
-                    log.Error($"query ===> {strQuery} : {ex.Message}");
+                    LogFile.WriteLog($"query ===> {strQuery} : {ex.Message}");
                     return;
                 }
             }
@@ -465,7 +663,7 @@ namespace SCWSvr
             }
             catch (Exception ex)
             {
-                log.Error($"query ===> {strQuery} : {ex.Message}");
+                LogFile.WriteLog($"query ===> {strQuery} : {ex.Message}");
                 return 0;
             }
 

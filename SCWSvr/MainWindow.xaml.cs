@@ -18,13 +18,14 @@ using System.Windows.Shapes;
 using Telerik.Windows.Controls;
 using log4net;
 using System.Collections.ObjectModel;
-using SimpleHttpServer;
-using SimpleHttpServer.Models;
 using System.Threading;
 using SCWSvr.Web;
 using System.Net;
 using System.Windows.Threading;
-using SimpleHttpServer.RouteHandlers;
+using WatsonWebserver;
+using IctSkCommon.Sys;
+using IctSkCommon.Utils;
+using System.Text.RegularExpressions;
 
 namespace SCWSvr
 {
@@ -35,7 +36,7 @@ namespace SCWSvr
         public MainWindowVM()
         {
             Sites = GlobalVariable.Instance().Sites;
-            CreateWebServer();
+            CreateServer();
 
             systemTimer.Interval = TimeSpan.FromMilliseconds(1000);
             systemTimer.Tick += SystemTimer_Tick;
@@ -80,7 +81,7 @@ namespace SCWSvr
             get { return _SelectedSite; }
         }
 
-        private HttpServer httpServer = null;   // Web Server instance
+        //private HttpServer httpServer = null;   // Web Server instance
 
 
         // 2021-05-04, By Pointor - 로그인 관련
@@ -191,95 +192,201 @@ namespace SCWSvr
         #endregion
 
 
-        #region [ Web Server ]
-        private void CreateWebServer()
+        //#region [ Web Server ]
+        //private void CreateWebServer()
+        //{
+        //    var route_config = new List<Route>() {
+        //        new Route {
+        //            Name = "Hello Handler",
+        //            UrlRegex = @"^/$",
+        //            Method = "GET",
+        //            Callable = HomeIndex
+        //        },
+        //        new Route {
+        //            Name = "SignalChange",
+        //            UrlRegex = @"^/signallight/setColor(.*)$",
+        //            Method = "POST",
+        //            Callable = SignalChangeHandler
+        //        },
+        //        new Route()
+        //            {
+        //                Callable = new FileSystemRouteHandler()
+        //                {
+        //                    BasePath = AppDomain.CurrentDomain.BaseDirectory + "Result"
+        //                }.Handle,
+        //                UrlRegex = "^\\/result\\/(.*)$",
+        //                Method = "GET"
+        //            }
+        //    };
+
+        //    httpServer = new HttpServer(
+        //        GlobalVariable.Instance().WebServerPort,
+        //        route_config);
+
+        //    Thread thread = new Thread(new ThreadStart(httpServer.Listen));
+        //    thread.Start();
+        //}
+
+
+        //private HttpResponse HomeIndex(HttpRequest request)
+        //{
+        //    return new HttpResponse()
+        //    {
+        //        ContentAsUTF8 = "Hello",
+        //        ReasonPhrase = "OK",
+        //        StatusCode = "200"
+        //    };
+
+        //}
+
+        //public async Task<String> SendJsonData(String uri, String jsonData)
+        //{
+        //    String ret = "";
+
+        //    try
+        //    {
+        //        using (MyWebClient client = new MyWebClient())
+        //        {
+        //            client.Headers[HttpRequestHeader.ContentType] =
+        //                "application/json; charset=utf-8";
+
+        //            client.TimeOut = 3000;
+
+        //            ret = await client.UploadStringTaskAsync(new Uri(uri), jsonData);
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        LogFile.WriteLog($"[SendJsonData] uri={uri} => {ex.Message}");
+        //        return "";
+        //    }
+
+
+        //    return ret;
+        //}
+
+        //private HttpResponse SignalChangeHandler(HttpRequest request)
+        //{
+        //    //==============================================================================
+        //    // [2020-11-27, By Pointor] - 신호 변경 요청 처리
+        //    //==============================================================================
+
+        //    // Signal Change (보행신호 변경)
+        //    String str = request.Content;
+
+        //    JObject ret = new JObject();
+        //    ret["result_code"] = "00";
+        //    ret["result_desc"] = "Success";
+
+        //    try
+        //    {
+        //        JObject obj = JObject.Parse(str);
+
+        //        if (obj != null)
+        //        {
+        //            String SiteID = obj["site_id"].ToString();
+        //            String strColor = obj["color"].ToString();
+
+        //            SiteInfo siteInfo = GlobalVariable.Instance().Sites.FirstOrDefault(
+        //                x => x.SiteID == SiteID);
+
+        //            if (siteInfo != null)
+        //            {
+        //                // 1. 연결된 클라이언트에 신호변경 이벤트 전송
+        //                SendSignalLightInfoToAllClient(obj);
+
+        //                siteInfo.DoDetect(
+        //                    (strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green));
+        //            }
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        LogFile.WriteLog(ex.Message);
+
+        //        ret["result_code"] = "99";
+        //        ret["result_desc"] = "Failed";
+
+        //        return new HttpResponse()
+        //        {
+        //            ContentAsUTF8 = ret.ToString(Newtonsoft.Json.Formatting.Indented),
+        //            ReasonPhrase = "OK",
+        //            StatusCode = "200"
+        //        };
+        //    }
+
+        //    return new HttpResponse()
+        //    {
+        //        ContentAsUTF8 = ret.ToString(Newtonsoft.Json.Formatting.Indented),
+        //        ReasonPhrase = "OK",
+        //        StatusCode = "200"
+        //    };
+        //}
+
+        //public async void SendSignalLightInfoToAllClient(JObject obj)
+        //{
+        //    foreach (ClientInfo cli in GlobalVariable.Instance().Clients)
+        //    {
+        //        String uri = $"http://{cli.IP}:{cli.Port}/signallight/setColor.req";
+
+        //        SendJsonData(uri, obj.ToString());
+        //    }
+        //}
+
+
+
+        //private void DestroyWebServer()
+        //{
+        //    if (httpServer != null)
+        //    {
+        //        httpServer.Stop();
+        //    }
+        //}
+
+        //#endregion
+
+        #region [ Web Server Watson ]
+
+        Server WebSvr = null;
+
+        void CreateServer()
         {
-            var route_config = new List<Route>() {
-                new Route {
-                    Name = "Hello Handler",
-                    UrlRegex = @"^/$",
-                    Method = "GET",
-                    Callable = HomeIndex
-                },
-                new Route {
-                    Name = "SignalChange",
-                    UrlRegex = @"^/signallight/setColor(.*)$",
-                    Method = "POST",
-                    Callable = SignalChangeHandler
-                },
-                new Route()
-                    {
-                        Callable = new FileSystemRouteHandler()
-                        {
-                            BasePath = AppDomain.CurrentDomain.BaseDirectory + "Result"
-                        }.Handle,
-                        UrlRegex = "^\\/result\\/(.*)$",
-                        Method = "GET"
-                    }
-            };
-
-            httpServer = new HttpServer(
-                GlobalVariable.Instance().WebServerPort,
-                route_config);
-
-            Thread thread = new Thread(new ThreadStart(httpServer.Listen));
-            thread.Start();
+            WebSvr = new Server(Network.GetIP(), GlobalVariable.Instance().WebServerPort, false, HomeIndex);
+            WebSvr.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/signallight/setColor(.*)$"), SignalChangeHandler);
         }
 
-
-        private HttpResponse HomeIndex(HttpRequest request)
+        void DestroyServer()
         {
-            return new HttpResponse()
+            if (WebSvr != null)
             {
-                ContentAsUTF8 = "Hello",
-                ReasonPhrase = "OK",
-                StatusCode = "200"
-            };
-
+                WebSvr.Stop();
+                WebSvr.Dispose();
+                WebSvr = null;
+            }
         }
 
-        public async Task<String> SendJsonData(String uri, String jsonData)
+        #region [ Request ]
+
+        async Task HomeIndex(HttpContext ctx)
         {
-            String ret = "";
+            LogFile.WriteLog($"Request to {ctx.Request.Url} Default", $"Request");
+            ctx.Response.StatusCode = 200;
+            ctx.Response.StatusDescription = "OK";
+
+            string Name = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
+            await ctx.Response.Send($"(Default URL) {Name} is running !!!!");
+        }
+
+        async Task SignalChangeHandler(HttpContext ctx)
+        {
+            // 신호 변경 요청 처리 - By Shark
+
+            string request = ctx.Request.DataAsString;
+            string response = "";
 
             try
             {
-                using (MyWebClient client = new MyWebClient())
-                {
-                    client.Headers[HttpRequestHeader.ContentType] =
-                        "application/json; charset=utf-8";
-
-                    client.TimeOut = 3000;
-
-                    ret = await client.UploadStringTaskAsync(new Uri(uri), jsonData);
-                }
-            }
-            catch (Exception ex)
-            {
-                log.Error($"[SendJsonData] uri={uri} => {ex.Message}");
-                return "";
-            }
-
-
-            return ret;
-        }
-
-        private HttpResponse SignalChangeHandler(HttpRequest request)
-        {
-            //==============================================================================
-            // [2020-11-27, By Pointor] - 신호 변경 요청 처리
-            //==============================================================================
-
-            // Signal Change (보행신호 변경)
-            String str = request.Content;
-
-            JObject ret = new JObject();
-            ret["result_code"] = "00";
-            ret["result_desc"] = "Success";
-
-            try
-            {
-                JObject obj = JObject.Parse(str);
+                JObject obj = JObject.Parse(request);
 
                 if (obj != null)
                 {
@@ -301,26 +408,24 @@ namespace SCWSvr
             }
             catch (Exception ex)
             {
-                log.Error(ex.Message);
+                JObject json = new JObject();
+                json["result_code"] = "99";
+                json["result_desc"] = "Failed";
 
-                ret["result_code"] = "99";
-                ret["result_desc"] = "Failed";
+                response = json.ToString();
 
-                return new HttpResponse()
-                {
-                    ContentAsUTF8 = ret.ToString(Newtonsoft.Json.Formatting.Indented),
-                    ReasonPhrase = "OK",
-                    StatusCode = "200"
-                };
+                LogFile.WriteLog($"SignalChangeHandler\n(Error)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}\n(Request)\n{request}");
+                return;
             }
-
-            return new HttpResponse()
+            finally
             {
-                ContentAsUTF8 = ret.ToString(Newtonsoft.Json.Formatting.Indented),
-                ReasonPhrase = "OK",
-                StatusCode = "200"
-            };
+                ctx.Response.StatusCode = 200;
+                ctx.Response.StatusDescription = "OK";
+                await ctx.Response.Send(response);
+            }
         }
+
+        #endregion
 
         public async void SendSignalLightInfoToAllClient(JObject obj)
         {
@@ -332,12 +437,30 @@ namespace SCWSvr
             }
         }
 
-        private void DestroyWebServer()
+        public async Task<String> SendJsonData(String uri, String jsonData)
         {
-            if (httpServer != null)
+            String ret = "";
+
+            try
             {
-                httpServer.Stop();
+                using (MyWebClient client = new MyWebClient())
+                {
+                    client.Headers[HttpRequestHeader.ContentType] =
+                        "application/json; charset=utf-8";
+
+                    client.TimeOut = 3000;
+
+                    ret = await client.UploadStringTaskAsync(new Uri(uri), jsonData);
+                }
             }
+            catch (Exception ex)
+            {
+                LogFile.WriteLog($"[SendJsonData] uri={uri} => {ex.Message}");
+                return "";
+            }
+
+
+            return ret;
         }
 
         #endregion
@@ -345,7 +468,7 @@ namespace SCWSvr
 
         public void Close()
         {
-            DestroyWebServer();
+            DestroyServer();
         }
     }
 

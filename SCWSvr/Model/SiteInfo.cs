@@ -161,15 +161,15 @@ namespace SCWSvr.Model
 
             // 단속 횟수
             DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, 2, GlobalVariable.GetINIFilename());
-            log.Info($" [{SiteID}] DetectProcNum = {DetectProcNum}");
+            LogFile.WriteLog($" [{SiteID}] DetectProcNum = {DetectProcNum}");
 
             // 단속 간격 (초 단위)
             DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, 5, GlobalVariable.GetINIFilename());
-            log.Info($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
+            LogFile.WriteLog($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
 
             // 단속 시작시 대기 시간 (ms 단위)
             DetectInitSleep = INIFileManager.GetIniInt("DetectInitSleep", SiteID, 7000, GlobalVariable.GetINIFilename());
-            log.Info($" [{SiteID}] DetectInitSleep = {DetectInitSleep}");
+            LogFile.WriteLog($" [{SiteID}] DetectInitSleep = {DetectInitSleep}");
         }
 
         public void SaveSiteExtinfo()
@@ -179,7 +179,7 @@ namespace SCWSvr.Model
             
             // 단속 간격 (초 단위)
             INIFileManager.SetIniInt("DetectProcInterval", SiteID, DetectProcInterval, GlobalVariable.GetINIFilename());
-            log.Info($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
+            LogFile.WriteLog($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
 
             // 단속 시작시 대기 시간 (ms 단위)
             INIFileManager.SetIniInt("DetectInitSleep", SiteID, DetectInitSleep, GlobalVariable.GetINIFilename());            
@@ -213,7 +213,7 @@ namespace SCWSvr.Model
             }
             catch (Exception ex)
             {
-                log.Error($"[SendJsonData] uri={uri} => {ex.Message}");
+                LogFile.WriteLog($"[SendJsonData] uri={uri} => {ex.Message}");
                 return "";
             }
 
@@ -231,7 +231,7 @@ namespace SCWSvr.Model
                 return;
 
             OperMsg = $"=> 신호가 변경되었습니다. - {SigColor} => {color} !!";
-            log.Debug(OperMsg);
+            LogFile.WriteLog(OperMsg);
 
             SigColor = color;
 
@@ -250,7 +250,7 @@ namespace SCWSvr.Model
 
                 if (DetectCount == 0)
                 {
-                    log.Debug($"초기 기다림 설정에 의해서 { DetectInitSleep / 1000}초 대기 합니다.");
+                    LogFile.WriteLog($"초기 기다림 설정에 의해서 { DetectInitSleep / 1000}초 대기 합니다.");
                     InitDetectInfo();
                     Thread.Sleep(DetectInitSleep);
                 }
@@ -287,7 +287,7 @@ namespace SCWSvr.Model
             }
             catch(Exception ex)
             {
-                log.Error($"Find Detect Camera => {ex.Message}");
+                LogFile.WriteLog($"Find Detect Camera => {ex.Message}");
                 return null;
             }
         }
@@ -340,12 +340,12 @@ namespace SCWSvr.Model
                     //    await client.DownloadFileTaskAsync(strUri, CamOrgName);
                     //}
 
-                    log.Debug($"{SiteID} LOG URI {strUri}, NAME {CamOrgName}");
+                    LogFile.WriteLog($"{SiteID} LOG URI {strUri}, NAME {CamOrgName}");
 
 
                     await client.DownloadFileTaskAsync(strUri, CamOrgName);
 
-                    log.Debug($"{SiteID} LOG CAP END");
+                    LogFile.WriteLog($"{SiteID} LOG CAP END");
 
 
                     bRet = true;
@@ -353,7 +353,7 @@ namespace SCWSvr.Model
             }
             catch (Exception ex)
             {
-                log.Error($" Exception => uri={strUri} => {ex.Message}");
+                LogFile.WriteLog($" Exception => uri={strUri} => {ex.Message}");
                 return false;
             }
 
@@ -521,7 +521,7 @@ namespace SCWSvr.Model
                             DetectInfo dt = DetectDic[nLane];
                             if (dt == null)
                             {
-                                log.Error("차선 정보가 올바르지 않습니다. 설정을 확인해 주세요");
+                                LogFile.WriteLog("차선 정보가 올바르지 않습니다. 설정을 확인해 주세요");
                                 return -1;
                             }
                             else
@@ -567,7 +567,7 @@ namespace SCWSvr.Model
                         }
                         catch (Exception ex)
                         {
-                            log.Error(ex.Message);
+                            LogFile.WriteLog(ex.Message);
                             return -1;
                         }
 
@@ -585,7 +585,7 @@ namespace SCWSvr.Model
             }
             catch (Exception ex)
             {
-                log.Error($" Exception => {ex.Message}");
+                LogFile.WriteLog($" Exception => {ex.Message}");
                 return -1;
             }
 
@@ -605,7 +605,7 @@ namespace SCWSvr.Model
             }
             catch (Exception ex)
             {
-                log.Error($"[GetXYValue] - {strXY} => {ex.Message}");
+                LogFile.WriteLog($"[GetXYValue] - {strXY} => {ex.Message}");
                 return new Point(0, 0);
             }
         }
@@ -825,24 +825,24 @@ namespace SCWSvr.Model
         #region [ Detect Func ]
         public async Task DetectFunc(int nDetectCount)
         {
-            log.Debug($"{SiteID} LOG 1");
+            LogFile.WriteLog($"{SiteID} LOG 1");
 
             OperMsg = $"{nDetectCount}차 단속을 시작 합니다. [사진 캡처]";
-            log.Debug($"{SiteID} " + OperMsg);
+            LogFile.WriteLog($"{SiteID} " + OperMsg);
 
-            log.Debug($"{SiteID} LOG 2");
+            LogFile.WriteLog($"{SiteID} LOG 2");
 
 
             // 현재 이미지 Capture
             bool tf = await GetCaptureImage();
 
-            log.Debug($"{SiteID} LOG end");
+            LogFile.WriteLog($"{SiteID} LOG end");
 
 
             if (!tf)
             {
                 OperMsg = "이미지를 얻는데 실패했습니다.";
-                log.Debug($"{SiteID} " + OperMsg);
+                LogFile.WriteLog($"{SiteID} " + OperMsg);
                 return;
             }
 
@@ -854,7 +854,7 @@ namespace SCWSvr.Model
             }
 
             OperMsg = $"AI Server에 차량검출을 요청 합니다.";
-            log.Debug($"{SiteID} " + OperMsg);
+            LogFile.WriteLog($"{SiteID} " + OperMsg);
 
             // AI를 통한 차량 검출 
             // 정지선 위반 검출
@@ -864,19 +864,19 @@ namespace SCWSvr.Model
             if (nRetCount < 0)
             {
                 OperMsg = "AI Server에 차량검출에 실패했습니다.";
-                log.Debug($"{SiteID} " + OperMsg);
+                LogFile.WriteLog($"{SiteID} " + OperMsg);
                 return;
             }
             else if(nRetCount == 0)
             {
                 OperMsg = "AI Server - 검출된 차량이 없습니다.";
-                log.Debug($"{SiteID} " + OperMsg);
+                LogFile.WriteLog($"{SiteID} " + OperMsg);
                 return;
             }
             else
             {
                 OperMsg = $"AI Server - 모든 차선에서 {nRetCount}대의 차량이 검출되었습니다.";
-                log.Debug($"{SiteID} " + OperMsg);
+                LogFile.WriteLog($"{SiteID} " + OperMsg);
             }
 
             // 중간 신호 확인
@@ -887,7 +887,7 @@ namespace SCWSvr.Model
             }
 
             OperMsg = "번호인식을 수행합니다.";
-            log.Debug($"{SiteID} " + OperMsg);
+            LogFile.WriteLog($"{SiteID} " + OperMsg);
 
             // 번호 인식 
             GetLPRResult_Local();
@@ -900,13 +900,59 @@ namespace SCWSvr.Model
             }
 
             OperMsg = $"{nDetectCount} 차 결과를 전송 합니다.";
-            log.Debug($"{SiteID} " + OperMsg);
+            LogFile.WriteLog($"{SiteID} " + OperMsg);
 
             // 결과 전송
             SendDetectResult();
 
             OperMsg = "결과 전송 완료";
-            log.Debug($"{SiteID} " + OperMsg);
+            LogFile.WriteLog($"{SiteID} " + OperMsg);
+        }
+
+        #endregion
+
+        #region [ Serialize & Deserialize ]
+
+        public JObject Serialize()
+        {
+            JObject json = new JObject();
+
+            json[nameof(SiteID)] = SiteID.ToString();
+            json[nameof(SiteName)] = SiteName.ToString();
+            json[nameof(ServerId)] = ServerId.ToString();
+            json[nameof(SiteDesc)] = SiteDesc.ToString();
+            json[nameof(SigugunCode)] = SigugunCode.ToString();
+            json[nameof(DongCode)] = DongCode.ToString();
+            json[nameof(Title)] = Title.ToString();
+            json[nameof(LaneCount)] = LaneCount.ToString();
+
+            JArray dinfos = new JArray();
+            foreach (DeviceInfo dinfo in DeviceList)
+            {
+                dinfos.Add(dinfo.Serialize());
+            }
+            json[nameof(DeviceList)] = dinfos;
+
+            return json;
+        }
+
+        public void Deserialize(JObject json)
+        {
+            SiteName = json[nameof(SiteName)].ToString();
+            ServerId = json[nameof(ServerId)].ToString().ToInt();
+            SiteDesc = json[nameof(SiteDesc)].ToString();
+            SigugunCode = json[nameof(SigugunCode)].ToString();
+            DongCode = json[nameof(DongCode)].ToString();
+            Title = json[nameof(Title)].ToString();
+            LaneCount = json[nameof(LaneCount)].ToString().ToInt();
+
+            JArray dinfos = JArray.Parse(json[nameof(DeviceList)].ToString());
+            foreach (JObject dinfo in dinfos)
+            {
+                DeviceInfo deviceinfo = new DeviceInfo();
+                deviceinfo.Deserialize(dinfo, this);
+                DeviceList.Add(deviceinfo);
+            }
         }
 
         #endregion
