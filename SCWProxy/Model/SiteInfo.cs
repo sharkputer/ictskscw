@@ -78,6 +78,8 @@ namespace SCWProxy.Model
             set { _ExtendTime = value; OnPropertyChanged("ExtendTime"); }
         }
 
+        bool IsUseCudo { get; set; } = false;
+
         public ObservableCollection<DeviceInfo> DeviceList { set; get; }
 
         public SiteInfo()
@@ -94,6 +96,7 @@ namespace SCWProxy.Model
             SigColor = SignalColor.Signal_Unknown;
 
             DeviceList = new ObservableCollection<DeviceInfo>();
+            IsUseCudo = GlobalVariable.Instance.IsUseCudo;
         }
 
         public DeviceInfo FindDevByIP(String ip)
@@ -214,8 +217,28 @@ namespace SCWProxy.Model
             // 쿠도 모듈에 데이터 전달
             SendCudoModule(strSendData);
 
-            
+            if (IsUseCudo)
+                SendCudoModule(strSendData);
+
+            // DB 상태값 업데이트 
+            DBDeviceUpdate(color);
+
+
         }
+
+        public async void DBDeviceUpdate(SignalColor signal)
+        {
+            string Query = "";
+
+            Query = string.Format("UPDATE tb_device_info SET mod_date_time='{0}', device_disp_status='{1}', device_con_status_cd='003' WHERE site_id = '{2}' AND device_type_cd = '008'"
+                , DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), signal == SignalColor.Signal_Red ? "적색" : "녹색",
+                SiteID);
+
+            //LogFile.WriteLog($"{SiteID} DBDeviceUpdate -> {Query}");
+
+            GlobalVariable.Instance.ExecuteQuery(Query);
+        }
+
 
         public async void SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime)
         {
