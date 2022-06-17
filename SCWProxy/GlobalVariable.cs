@@ -2,6 +2,8 @@
 using IctSkCommon.Utils;
 using log4net;
 using MySql.Data.MySqlClient;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SCWProxy.Model;
 using SCWProxy.RelaySocket;
 using System;
@@ -17,6 +19,97 @@ using System.Threading.Tasks;
 
 namespace SCWProxy
 {
+    public static class PathInfo
+    {
+        public static class DBBackup
+        {
+            #region [ Prop ]
+
+            public static readonly string Folder = @"DBBackup";
+
+            #endregion
+
+            #region [ Func ]
+
+            public static void ConfirmInit()
+            {
+                ServerInfo.ConfirmInit();
+                SiteInfo.ConfirmInit();
+            }
+
+            #endregion
+
+            #region [ Class ]
+
+            public static class ServerInfo
+            {
+                #region [ Prop ]
+
+                public static readonly string Folder = $@"{DBBackup.Folder}\ServerInfo";
+                public static readonly string ServerInfoJson = $@"{Folder}\ServerInfo.json";
+
+                #endregion
+
+                #region [ Func ]
+
+                public static void ConfirmInit()
+                {
+                    ConfirmAndCreateFolder(Folder);
+                    ConfirmAndCreateWriteFile(ServerInfoJson, new JObject().ToString());
+                }
+
+                #endregion
+
+            }
+
+            public static class SiteInfo
+            {
+                #region [ Prop ]
+
+                public static readonly string Folder = $@"{DBBackup.Folder}\SiteInfo";
+                public static readonly string SiteInfoJson = $@"{Folder}\SiteInfo.json";
+
+                #endregion
+
+                #region [ Func ]
+
+                public static void ConfirmInit()
+                {
+                    ConfirmAndCreateFolder(Folder);
+                    ConfirmAndCreateWriteFile(SiteInfoJson, new JObject().ToString());
+                }
+
+                #endregion
+            }
+
+            #endregion
+        }
+
+        public static void ConfirmAndCreateFolder(string Path)
+        {
+            if (Directory.Exists(Path) == false)
+                Directory.CreateDirectory(Path);
+        }
+
+        public static void ConfirmAndDeleteFolder(string Path)
+        {
+            if (Directory.Exists(Path))
+                Directory.Delete(Path, true);
+        }
+
+        public static void ConfirmAndCreateWriteFile(string path, string write)
+        {
+            if (File.Exists(path) == false)
+                File.WriteAllText(path, write);
+        }
+
+        public static void ConfirmAndDeleteFile(string path)
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
     public enum SignalColor
     {
         Signal_Red = 0,
@@ -82,6 +175,8 @@ namespace SCWProxy
             }
             else
             {
+                PathInfo.DBBackup.ConfirmInit();
+
                 DBInfo = new DatabaseInfo();
 
                 DBInfo.LoadDBInfo();
@@ -152,17 +247,6 @@ namespace SCWProxy
 
         #endregion
 
-        /*
-        public void WriteLog(String strLog)
-        {
-            LogFile.WriteLog(strLog);
-        }
-
-        public void WriteErrorLog(String strLog)
-        {
-            LogFile.WriteLog(strLog);
-        }
-        */
 
         #region [ Load Data ]
 
@@ -225,10 +309,29 @@ namespace SCWProxy
 
             if(CudoIntellivixModule == null)
             {
-                // Default Cudo Info
-                CudoIntellivixModule = new ServerInfo();
-                CudoIntellivixModule.IP = "127.0.0.1";
-                CudoIntellivixModule.Port = 9874;
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                if (Sinfo.ContainsKey(nameof(CudoIntellivixModule)))
+                {
+                    LogFile.WriteLog("Load Save Data => CudoIntellivixModule");
+                    CudoIntellivixModule = JsonConvert.DeserializeObject<ServerInfo>(Sinfo[nameof(CudoIntellivixModule)].ToString());
+                }
+                else
+                {
+                    // Default Cudo Info
+                    CudoIntellivixModule = new ServerInfo();
+                    CudoIntellivixModule.IP = "127.0.0.1";
+                    CudoIntellivixModule.Port = 9874;
+                }
+            }
+            else
+            {
+                // 쿠도 정보 백업
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+                Sinfo[nameof(CudoIntellivixModule)] = JObject.Parse(JsonConvert.SerializeObject(CudoIntellivixModule));
+                File.WriteAllText(path, Sinfo.ToString());
             }
 
             String SCWSvrId = (AppConfiguration.GetAppConfig("SCWSvr") == null ? "0" : AppConfiguration.GetAppConfig("SCWSvr"));
@@ -236,19 +339,62 @@ namespace SCWProxy
 
             if (SCWServer == null)
             {
-                // Default SCWServer Info
-                SCWServer = new ServerInfo();
-                SCWServer.IP = "127.0.0.1";
-                SCWServer.Port = 9874;
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                if (Sinfo.ContainsKey(nameof(SCWServer)))
+                {
+                    LogFile.WriteLog("Load Save Data => SCWServer");
+                    SCWServer = JsonConvert.DeserializeObject<ServerInfo>(Sinfo[nameof(SCWServer)].ToString());
+                }
+                else
+                {
+                    // Default SCWServer Info
+                    SCWServer = new ServerInfo();
+                    SCWServer.IP = "127.0.0.1";
+                    SCWServer.Port = 9874;
+                }
+            }
+            else
+            {
+                // SCW 정보 백업
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+                Sinfo[nameof(SCWServer)] = JObject.Parse(JsonConvert.SerializeObject(SCWServer));
+                File.WriteAllText(path, Sinfo.ToString());
             }
 
-            try
+            // 패스넷 서버
+            String ThisSvrId = (AppConfiguration.GetAppConfig("ThisID") == null ? "0" : AppConfiguration.GetAppConfig("ThisID"));
+            ThisServer = GetServerInfo(ThisSvrId);
+
+            if (ThisServer == null)
             {
-                String ThisSvrId = (AppConfiguration.GetAppConfig("ThisID") == null ? "0" : AppConfiguration.GetAppConfig("ThisID"));
-                ThisServer = GetServerInfo(ThisSvrId);
-                WebSvrPort = ThisServer.Port;
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                if (Sinfo.ContainsKey(nameof(ThisServer)))
+                {
+                    LogFile.WriteLog("Load Save Data => ThisServer");
+                    ThisServer = JsonConvert.DeserializeObject<ServerInfo>(Sinfo[nameof(ThisServer)].ToString());
+                }
+                else
+                {
+                    ThisServer = new ServerInfo();
+                    ThisServer.IP = "127.0.0.1";
+                    ThisServer.Port = 9300;
+                }
             }
-            catch { }
+            else
+            {
+                // ThisSvr 정보 백업
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+                Sinfo[nameof(ThisServer)] = JObject.Parse(JsonConvert.SerializeObject(ThisServer));
+                File.WriteAllText(path, Sinfo.ToString());
+            }
+
+            WebSvrPort = ThisServer.Port;
             
 
         }
@@ -296,12 +442,52 @@ namespace SCWProxy
                         conn.Close();
                     }
                 }
+
+                // 사이트 데이터 백업
+                SaveSiteData();
             }
             catch (Exception ex)
             {
                 LogFile.WriteLog($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog("Load Save Data => LoadSCWSiteInfo");
+
+                string path = PathInfo.DBBackup.SiteInfo.SiteInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                Sites.Clear();
+
+                if (Sinfo.ContainsKey(nameof(Sites)))
+                {
+                    JArray sinfos = JArray.Parse(Sinfo[nameof(Sites)].ToString());
+
+                    foreach (JObject sinfo in sinfos)
+                    {
+                        SiteInfo site = new SiteInfo();
+                        site.Deserialize(sinfo);
+
+                        Sites.Add(site);
+                    }
+                }
+
                 return;
             }
+        }
+
+        public void SaveSiteData()
+        {
+            // 사이트 데이터 백업
+            string path = PathInfo.DBBackup.SiteInfo.SiteInfoJson;
+            JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+            JArray sinfos = new JArray();
+            foreach (SiteInfo sinfo in Sites)
+            {
+                sinfos.Add(sinfo.Serialize());
+            }
+
+            Sinfo[nameof(Sites)] = sinfos;
+
+            File.WriteAllText(path, Sinfo.ToString());
         }
 
         // device type code
@@ -368,20 +554,26 @@ namespace SCWProxy
         public void InsertSiteInfo(SiteInfo s)
         {
             // DB에 사이트 정보 Insert 
-            InsertSiteToDB(s);
+            if (InsertSiteToDB(s))
+            {
+                // DB 장치 정보 Insert
+                foreach (DeviceInfo dev in s.DeviceList)
+                    InsertDevsToDB(dev);
 
-            // DB 장치 정보 Insert
-            foreach(DeviceInfo dev in s.DeviceList)
-                InsertDevsToDB(dev);
+                Sites.Add(s);
 
-            Sites.Add(s);
+                SaveSiteData();
+            }
         }
+
         public void DeleteSiteInfo(SiteInfo s)
         {
-            DeleteSiteToDB(s);
+            if (DeleteSiteToDB(s))
+            {
+                Sites.Remove(s);
 
-            Sites.Remove(s);
-
+                SaveSiteData();
+            }
         }
 
         public bool InsertSiteToDB(SiteInfo s)
@@ -432,6 +624,8 @@ namespace SCWProxy
                 LogFile.WriteLog($"query ===> {strQuery} : {ex.Message}");
                 return false;
             }
+
+
             return bRet;
         }
 

@@ -1,5 +1,7 @@
-﻿using log4net;
+﻿using IctSkCommon.Utils;
+using log4net;
 using MySql.Data.MySqlClient;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -91,7 +93,7 @@ namespace SCWSvr.Model
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return;
             }
         }
@@ -150,10 +152,66 @@ namespace SCWSvr.Model
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return;
             }
         }
+
+        #region [ Serialize & Deserialize ]
+
+        public JObject Serialize()
+        {
+            JObject json = new JObject();
+
+            json[nameof(DBIdx)] = DBIdx.ToString();
+            json[nameof(ServerID)] = ServerID.ToString();
+            json[nameof(SiteID)] = SiteID.ToString();
+            json[nameof(IP)] = IP.ToString();
+            json[nameof(Port)] = Port.ToString();
+            json[nameof(UserID)] = UserID.ToString();
+            json[nameof(UserPwd)] = UserPwd.ToString();
+            json[nameof(Maker)] = Maker.ToString();
+            json[nameof(Model)] = Model.ToString();
+            json[nameof(DevName)] = DevName.ToString();
+            json[nameof(EnfTypeCD)] = EnfTypeCD.ToString();
+            json[nameof(DevType)] = DevType.ToString();
+            json[nameof(EventGroupID)] = EventGroupID.ToString();
+
+            JArray ainfos = new JArray();
+            foreach (AreaInfo ainfo in AreaList)
+            {
+                ainfos.Add(ainfo.Serialize());
+            }
+            json[nameof(AreaList)] = ainfos;
+
+            return json;
+        }
+
+        public void Deserialize(JObject json, SiteInfo site)
+        {
+            DBIdx = json[nameof(DBIdx)].ToString().ToInt();
+            ServerID = json[nameof(ServerID)].ToString().ToInt();
+            SiteID = json[nameof(SiteID)].ToString();
+            IP = json[nameof(IP)].ToString();
+            Port = json[nameof(Port)].ToString().ToInt();
+            UserID = json[nameof(UserID)].ToString();
+            UserPwd = json[nameof(UserPwd)].ToString();
+            Maker = json[nameof(Maker)].ToString();
+            Model = json[nameof(Model)].ToString();
+            DevName = json[nameof(DevName)].ToString();
+            EventGroupID = json[nameof(EventGroupID)].ToString().ToInt();
+            Site = site;
+
+            JArray ainfos = JArray.Parse(json[nameof(AreaList)].ToString());
+            foreach (JObject ainfo in ainfos)
+            {
+                AreaInfo areainfo = new AreaInfo();
+                areainfo.Deserialize(ainfo);
+                AreaList.Add(areainfo);
+            }
+        }
+
+        #endregion
 
     }
 }

@@ -1,4 +1,5 @@
 ﻿using IctSkCommon;
+using IctSkCommon.Utils;
 using log4net;
 using SCWSvr.Model;
 using System;
@@ -84,7 +85,7 @@ namespace SCWSvr.LPR
                 {
                     if (nOpenRes == 0)
                     {
-                        log.Error("번호판인식모듈 초기화 실패!\r\n\r\n동일한 증상이 반복될 경우, 모듈 공급자에게 문의하세요!!");
+                        LogFile.WriteLog("번호판인식모듈 초기화 실패!\r\n\r\n동일한 증상이 반복될 경우, 모듈 공급자에게 문의하세요!!");
                         RadWindow.Alert("번호판인식모듈 초기화 실패!\r\n\r\n동일한 증상이 반복될 경우, 모듈 공급자에게 문의하세요!!");
                         return nOpenRes;
                     }

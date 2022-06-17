@@ -16,6 +16,7 @@ using Telerik.Windows.Controls;
 using log4net;
 using SCWSvr.Model;
 using MySql.Data.MySqlClient;
+using IctSkCommon.Utils;
 
 namespace SCWSvr
 {
@@ -85,7 +86,7 @@ namespace SCWSvr
             }
             catch (Exception ex)
             {
-                log.Error($"DB exception ==> {ex.Message}");
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return null;
             }
 

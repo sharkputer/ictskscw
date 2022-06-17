@@ -770,5 +770,53 @@ namespace SCWProxy.Model
         }
 
         #endregion
+
+        #region [ Serialize & Deserialize ]
+
+        public JObject Serialize()
+        {
+            JObject json = new JObject();
+
+            json[nameof(SiteName)] = SiteName.ToString();
+            json[nameof(ServerId)] = ServerId.ToString();
+            json[nameof(SiteDesc)] = SiteDesc.ToString();
+            json[nameof(SiteID)] = SiteID.ToString();
+            json[nameof(SigugunCode)] = SigugunCode.ToString();
+            json[nameof(DongCode)] = DongCode.ToString();
+            json[nameof(Title)] = Title.ToString();
+
+            JArray Dinfos = new JArray();
+            foreach (DeviceInfo dinfo in DeviceList)
+            {
+                Dinfos.Add(dinfo.Serialize());
+            }
+
+            json[nameof(DeviceList)] = Dinfos;
+
+            return json;
+        }
+
+        public void Deserialize(JObject json)
+        {
+            SiteName = json[nameof(SiteName)].ToString();
+            ServerId = json[nameof(ServerId)].ToString().ToInt();
+            SiteDesc = json[nameof(SiteDesc)].ToString();
+            SiteID = json[nameof(SiteID)].ToString();
+            SigugunCode = json[nameof(SigugunCode)].ToString();
+            DongCode = json[nameof(DongCode)].ToString();
+            Title = json[nameof(Title)].ToString();
+
+            JArray Dinfos = JArray.Parse(json[nameof(DeviceList)].ToString());
+            foreach (JObject dinfo in Dinfos)
+            {
+                DeviceInfo device = new DeviceInfo();
+                device.Deserialize(dinfo, this);
+                DeviceList.Add(device);
+            }
+
+            ConnectDev();
+        }
+
+        #endregion
     }
 }

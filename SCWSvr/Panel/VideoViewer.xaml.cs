@@ -26,6 +26,7 @@ using Newtonsoft.Json;
 using System.Net.NetworkInformation;
 using SCWSvr.Model;
 using SCWSvr.Utils;
+using IctSkCommon.Utils;
 
 namespace SCWSvr.Panel
 {
@@ -302,12 +303,12 @@ namespace SCWSvr.Panel
                     }
                     catch (System.AccessViolationException acEx)
                     {
-                        log.Error(acEx.Message);
+                        LogFile.WriteLog(acEx.Message);
                         return;
                     }
                     catch (Exception ex)
                     {
-                        log.Error($"Decode Exception => {ex.Message}");
+                        LogFile.WriteLog($"Decode Exception => {ex.Message}");
                         return;
                     }
 
@@ -352,7 +353,7 @@ namespace SCWSvr.Panel
 
         public void Disconnect()
         {
-           log.Debug("Camera Disconnect !!!!");
+           LogFile.WriteLog("Camera Disconnect !!!!");
 
             if (rtspClient != null)
             {

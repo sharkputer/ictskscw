@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using IctSkCommon.Utils;
 using log4net;
 using SCWSvr.Model;
 
@@ -62,7 +63,7 @@ namespace SCWSvr.Utils
             }
             catch(Exception ex)
             {
-                log.Error(ex.Message);
+                LogFile.WriteLog(ex.Message);
                 return false;
             }
 
@@ -80,7 +81,7 @@ namespace SCWSvr.Utils
             }
             catch (Exception ex)
             {
-                log.Error(ex.Message);
+                LogFile.WriteLog(ex.Message);
                 return false;
             }
 
