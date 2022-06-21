@@ -103,6 +103,8 @@ namespace SCWProxy.RelaySocket
 
         private void ProcData(String strData)
         {
+            strData = strData.Replace(" ", "");
+
             LogFile.WriteLog($"[{IP}] => " + strData);
 
             int start= strData.IndexOf("start", 0);

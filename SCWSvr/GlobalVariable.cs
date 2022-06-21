@@ -82,6 +82,30 @@ namespace SCWSvr
             #endregion
         }
 
+        public static class Failover
+        {
+            #region [ Prop ]
+
+            public static readonly string Folder = $@"{AppDomain.CurrentDomain.BaseDirectory}\Failover";
+
+            #endregion
+
+            #region [ Class ]
+
+            public static class BeforeUpload
+            {
+                public static readonly string Folder = $@"{Failover.Folder}\BeforeUpload";
+                public static string GetSaveFolderPath() { return $@"{Folder}\{DateTime.Now.ToString("yyyy-MM-dd")}"; }
+            }
+
+            public static class Log
+            {
+                public static readonly string Folder = $@"{Failover.Folder}\Log";
+            }
+
+            #endregion
+        }
+
         public static void ConfirmAndCreateFolder(string Path)
         {
             if (Directory.Exists(Path) == false)
@@ -159,7 +183,14 @@ namespace SCWSvr
 
         public ServerInfo IctSkAIModule { set; get; }
         public ServerInfo ClientInfo { set; get; }
+        public ServerInfo ImageServer { get; set; }
         public int WebServerPort { set; get; }
+
+        public int TempSaveDay { get; set; }
+        public int ResultSaveDay { get; set; }
+
+        public bool IsUseFailover { get; set; }
+        public double FailoverSavePercent { get; set; }
 
         //==============================================================================
         // [2020-11-29, By Pointor] - LPR Manager
@@ -189,6 +220,8 @@ namespace SCWSvr
 
             LoadServerInfo();
 
+            LoadSystemInfo();
+
         }
 
         public void DeInit()
@@ -213,6 +246,16 @@ namespace SCWSvr
             UserID = (AppConfiguration.GetAppConfig("UserID") == null ? "SYSTEM" : AppConfiguration.GetAppConfig("UserID"));
             AuthToken = (AppConfiguration.GetAppConfig("AuthToken") == null ? "********" : AppConfiguration.GetAppConfig("AuthToken"));
         }
+
+        public void LoadSystemInfo()
+        {
+            TempSaveDay = int.Parse((AppConfiguration.GetAppConfig("TempSaveDay") == null ? "7" : AppConfiguration.GetAppConfig("TempSaveDay")));
+            ResultSaveDay = int.Parse((AppConfiguration.GetAppConfig("ResultSaveDay") == null ? "7" : AppConfiguration.GetAppConfig("ResultSaveDay")));
+
+            IsUseFailover = bool.Parse((AppConfiguration.GetAppConfig("IsUseFailover") == null ? "false" : AppConfiguration.GetAppConfig("IsUseFailover")));
+            FailoverSavePercent = double.Parse((AppConfiguration.GetAppConfig("FailoverSaveDataDrivePercent") == null ? "0.8" : AppConfiguration.GetAppConfig("FailoverSaveDataDrivePercent")));
+        }
+
 
         public ServerInfo GetServerInfo(String id)
         {
@@ -322,6 +365,35 @@ namespace SCWSvr
                 File.WriteAllText(path, Sinfo.ToString());
             }
 
+            String ImageServerId = (AppConfiguration.GetAppConfig("ImageServer") == null ? "8" : AppConfiguration.GetAppConfig("ImageServer"));
+            ImageServer = GetServerInfo(ImageServerId);
+
+            if (ImageServer == null)
+            {
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+
+                if (Sinfo.ContainsKey(nameof(ImageServer)))
+                {
+                    LogFile.WriteLog("Load Save Data => ImageServer");
+                    ImageServer = JsonConvert.DeserializeObject<ServerInfo>(Sinfo[nameof(ImageServer)].ToString());
+                }
+                else
+                {
+                    // Default ClientInfo Info
+                    ImageServer = new ServerInfo();
+                    ImageServer.IP = "127.0.0.1";
+                    ImageServer.Port = 8000;
+                }
+            }
+            else
+            {
+                // ClientInfo 정보 백업
+                string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
+                JObject Sinfo = JObject.Parse(File.ReadAllText(path));
+                Sinfo[nameof(ImageServer)] = JObject.Parse(JsonConvert.SerializeObject(ImageServer));
+                File.WriteAllText(path, Sinfo.ToString());
+            }
         }
 
         public void LoadSCWSiteInfo()

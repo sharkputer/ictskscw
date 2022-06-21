@@ -1,4 +1,5 @@
-﻿using SCWSvr.LPR;
+﻿using Newtonsoft.Json.Linq;
+using SCWSvr.LPR;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -39,6 +40,9 @@ namespace SCWSvr.Model
         // LPR Event Handle
         public EventWaitHandle LPRWaitEvent = new EventWaitHandle(false, EventResetMode.AutoReset);
 
+        // DB
+        public bool IsUploadData { get; set; } = false;
+
         //==============================================================================
         // [2020-10-13, By Pointor] - 검지선 침범 구분 Flag ( 모든 차량 저장을 위해서)
         //==============================================================================
@@ -60,6 +64,36 @@ namespace SCWSvr.Model
 
             IsChange = false;
             IsIntrudeCar = false;
+            IsUploadData = false;
         }
+
+        #region [ Serialize & Deserialize ]
+
+        public JObject Serialize()
+        {
+            JObject json = new JObject();
+
+            json[nameof(LaneID)] = LaneID.ToString();
+            json["CarBoundary_X"] = CarBoundary.Value.X.ToString();
+            json["CarBoundary_Y"] = CarBoundary.Value.Y.ToString();
+            json["CarBoundary_W"] = CarBoundary.Value.Width.ToString();
+            json["carBoundary_H"] = CarBoundary.Value.Height.ToString();
+            json[nameof(IsChange)] = IsChange.ToString();
+            json[nameof(LPRResult)] = LPRResult.Serialize();
+            json[nameof(DetectTime)] = DetectTime.ToString("yyyy-MM-dd HH:mm:ss:fff");
+            json[nameof(SignalTime)] = SignalTime.ToString("yyyy-MM-dd HH:mm:ss:fff");
+            json[nameof(RecvAITime)] = RecvAITime.ToString("yyyy-MM-dd HH:mm:ss:fff");
+            json[nameof(LPRtime)] = LPRtime.ToString("yyyy-MM-dd HH:mm:ss:fff");
+            json[nameof(SendLEDTime)] = SendLEDTime.ToString("yyyy-MM-dd HH:mm:ss:fff");
+            json[nameof(IsIntrudeCar)] = IsIntrudeCar.ToString();
+
+            return json;
+        }
+
+        public 
+
+        #endregion
+
+
     }
 }

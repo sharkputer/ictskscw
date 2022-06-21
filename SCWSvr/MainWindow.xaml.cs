@@ -26,6 +26,7 @@ using WatsonWebserver;
 using IctSkCommon.Sys;
 using IctSkCommon.Utils;
 using System.Text.RegularExpressions;
+using System.Net.NetworkInformation;
 
 namespace SCWSvr
 {
@@ -41,6 +42,8 @@ namespace SCWSvr
             systemTimer.Interval = TimeSpan.FromMilliseconds(1000);
             systemTimer.Tick += SystemTimer_Tick;
             systemTimer.Start();
+
+            StartLEDPingState();
         }
 
         private void SystemTimer_Tick(object sender, EventArgs e)
@@ -353,13 +356,17 @@ namespace SCWSvr
         {
             WebSvr = new Server(Network.GetIP(), GlobalVariable.Instance().WebServerPort, false, HomeIndex);
             WebSvr.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/signallight/setColor(.*)$"), SignalChangeHandler);
+
+            WebSvr.Start();
         }
 
         void DestroyServer()
         {
             if (WebSvr != null)
             {
-                WebSvr.Stop();
+                if (WebSvr.IsListening)
+                    WebSvr.Stop();
+
                 WebSvr.Dispose();
                 WebSvr = null;
             }
@@ -399,10 +406,15 @@ namespace SCWSvr
                     if (siteInfo != null)
                     {
                         // 1. 연결된 클라이언트에 신호변경 이벤트 전송
-                        SendSignalLightInfoToAllClient(obj);
+                        Task t1 = Task.Run(() => SendSignalLightInfoToAllClient(obj));
 
+                        // 2. 정지선 처리
+                        Task t2 = Task.Run(() =>
                         siteInfo.DoDetect(
-                            (strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green));
+                            (strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green)));
+
+                        // 3. 신호 상태 값 업데이트
+                        Task t3 = Task.Run(() => siteInfo.UpdateSignalState(strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green));
                     }
                 }
             }
@@ -465,6 +477,101 @@ namespace SCWSvr
 
         #endregion
 
+        #region [ LED 상태 체크 ]
+
+        DateTime ThreadLEDPingStateLastStart = DateTime.Now;
+
+        public void StartLEDPingState()
+        {
+            Task t = Task.Run(() => LEDPingState());
+        }
+
+        public void StopLEDPingState()
+        {
+            ThreadLEDPingStateLastStart = DateTime.Now;
+        }
+
+        public void RestartLEDPingState()
+        {
+            StopLEDPingState();
+            StartLEDPingState();
+        }
+
+        async void LEDPingState()
+        {
+            DateTime CurrentThreadStartTime = DateTime.Now;
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            while (DateTime.Compare(ThreadLEDPingStateLastStart, CurrentThreadStartTime) <= 0)
+            {
+                try
+                {
+                    foreach (SiteInfo site in Sites)
+                    {
+                        foreach (DeviceInfo dev in site.DeviceList)
+                        {
+                            if (dev.DevType == "006")
+                            {
+                                string query = "";
+                                string ip = dev.IP;
+
+                                if (PingTest(ip))
+                                {
+                                    query = string.Format("UPDATE tb_device_info SET mod_date_time='{0}', device_con_status_cd='003', device_disp_status='표출중' WHERE device_ip='{1}'; ",
+                                        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                                        ip);
+                                }
+                                else
+                                {
+                                    query = string.Format("UPDATE tb_device_info SET device_disp_status='', device_con_status_cd='001' WHERE device_ip='{0}'; ",
+                                        ip);
+                                }
+
+                                GlobalVariable.Instance().ExecuteQuery(query);
+                                await Task.Delay(TimeSpan.FromSeconds(1));
+                            }
+                        }
+                    }
+                }
+                catch(Exception ex)
+                {
+                    LogFile.WriteLog($"< (LEDPingState) Error >\n(Message)\n{ex.Message}\n(Stack Track)\n{ex.StackTrace}");
+                }
+                finally
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(5));
+                }                
+            }
+        }
+
+        static bool PingTest(string ip)
+        {
+            bool IsSuccess = false;
+
+            try
+            {
+                Ping ping = new Ping();
+                int timems = 120;
+
+                PingReply reply = ping.Send(IPAddress.Parse(ip), timems);
+
+                if (reply.Status == IPStatus.Success)
+                {
+                    IsSuccess = true;
+                }
+                else
+                {
+                    IsSuccess = false;
+                }
+            }
+            catch
+            {
+                IsSuccess = false;
+            }
+
+            return IsSuccess;
+        }
+
+        #endregion
 
         public void Close()
         {

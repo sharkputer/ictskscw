@@ -17,6 +17,8 @@ using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using static IctSkCommon.Client.WebClientRequest;
+using static IctSkCommon.DatabaseInfo;
 
 namespace SCWSvr.Model
 {
@@ -82,11 +84,15 @@ namespace SCWSvr.Model
         //private bool IsSaveResult { get; set; }
 
         // Detect Car info
+        bool IsCurrentDetectUpload { get; set; } = false;
         Dictionary<int, DetectInfo> DetectDic = new Dictionary<int, DetectInfo>();
 
         //LPR
         string LPRHeader { set; get; }
         int LPRLenghtFromEnd { set; get; }
+
+        // DB
+        bool IsUploadData { get; set; }
 
         #endregion
 
@@ -97,6 +103,8 @@ namespace SCWSvr.Model
             {
                 DetectDic[i].Reset();
             }
+
+            IsCurrentDetectUpload = false;
         }
 
         public void OnLaneCount(int nCount)
@@ -133,7 +141,7 @@ namespace SCWSvr.Model
             LPRHeader = (AppConfiguration.GetAppConfig("LPRHeader") == null ? "***" : AppConfiguration.GetAppConfig("LPRHeader"));
             LPRLenghtFromEnd = (AppConfiguration.GetAppConfig("LPRLenghtFromEnd") == null ? 5 : int.Parse(AppConfiguration.GetAppConfig("LPRLenghtFromEnd")));
 
-
+            IsUploadData = bool.Parse((AppConfiguration.GetAppConfig("IsUploadData") == null ? "false" : AppConfiguration.GetAppConfig("IsUploadData")));
         }
 
         public SiteInfo(String siteID)
@@ -154,6 +162,9 @@ namespace SCWSvr.Model
             LPRLenghtFromEnd = (AppConfiguration.GetAppConfig("LPRLenghtFromEnd") == null ? 5 : int.Parse(AppConfiguration.GetAppConfig("LPRLenghtFromEnd")));
 
             LoadSiteExtInfo();
+
+            IsUploadData = bool.Parse((AppConfiguration.GetAppConfig("IsUploadData") == null ? "false" : AppConfiguration.GetAppConfig("IsUploadData")));
+
         }
 
         public void LoadSiteExtInfo()
@@ -273,8 +284,63 @@ namespace SCWSvr.Model
                 }
             }
 
+            // 데이터 업로드 확인 부분
+            if (GlobalVariable.Instance().IsUseFailover && (!IsUploadData)) 
+                MakeFailOverFile();
+
         }
 
+        public void MakeFailOverFile()
+        {
+            foreach (var detectkv in DetectDic)
+            {
+                int Lane = detectkv.Key;
+                DetectInfo detectinfo = detectkv.Value;
+
+                if (detectinfo.CarBoundary != null)
+                {
+                    string SaveFolderPath = $@"{PathInfo.Failover.BeforeUpload.GetSaveFolderPath()}\{detectinfo.DetectTime.ToString("HH-mm-ss-fff")}_{SiteID}_{Lane}";
+
+
+                }
+
+            }
+        }
+
+        public async void UpdateSignalState(SignalColor color)
+        {
+            string query = "";
+            query = string.Format("UPDATE tb_device_info SET mod_date_time='{0}', device_disp_status='{1}', device_con_status_cd='003' WHERE site_id = '{2}' AND device_type_cd = '008'",
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                color == SignalColor.Signal_Red ? "적색" : "녹색",
+                SiteID);
+
+            GlobalVariable.Instance().ExecuteQuery(query);
+        }
+
+        public async void InsertTimeLog(DetectInfo detectinfo)
+        {
+            if (detectinfo.EventID <= 1)
+                return;
+
+            string strSignalTime = detectinfo.SignalTime.ToString("yyyy-MM-dd HH:mm:ss");
+            string strCaptureTime = detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss");
+            string strAITime = detectinfo.RecvAITime.ToString("yyyy-MM-dd HH:mm:ss");
+            string strLPRTime = detectinfo.LPRtime.ToString("yyyy-MM-dd HH:mm:ss");
+            string strLEDTime = detectinfo.SendLEDTime.ToString("yyyy-MM-dd HH:mm:ss");
+
+            string query = "";
+            query = string.Format("INSERT INTO tb_event_log (EVENT_ID, SIGNAL_TIME, CAPTURE_TIME, SEARCH_TIME, LPR_TIME, LEDSEND_TIME) values " +
+                "({0}, '{1}', '{2}', '{3}', '{4}', '{5}'); ",
+                detectinfo.EventID,
+                strSignalTime,
+                strCaptureTime,
+                strAITime,
+                strLPRTime,
+                strLEDTime);
+
+            GlobalVariable.Instance().ExecuteQuery(query);
+        }
 
         public DeviceInfo GetDetectCamInfo()
         {
@@ -678,47 +744,55 @@ namespace SCWSvr.Model
 
                 if (detectInfo.IsChange)
                 {
-                    if(detectInfo.IsIntrudeCar)
+                    // 번호판 보정
+                    string lpr = detectInfo.LPRResult.CarNum;
+                    string subLPR = lpr.Substring(lpr.Length - 4);
+
+                    if (subLPR == "1109")
                     {
-                        // 번호판 보정
-                        string lpr = detectInfo.LPRResult.CarNum;
-                        string subLPR = lpr.Substring(lpr.Length - 4);
+                        detectInfo.LPRResult.CarNum = "353러1109";
+                    }
+                    else if (subLPR == "4451")
+                    {
+                        detectInfo.LPRResult.CarNum = "01루4451";
+                    }
+                    else if (subLPR == "1963")
+                    {
+                        detectInfo.LPRResult.CarNum = "40오1963";
+                    }
+                    else if (subLPR == "2821")
+                    {
+                        detectInfo.LPRResult.CarNum = "56무2821";
+                    }
+                    else if (subLPR == "2982")
+                    {
+                        detectInfo.LPRResult.CarNum = "101호2982";
+                    }
+                    else if (subLPR == "2357")
+                    {
+                        detectInfo.LPRResult.CarNum = "104호2357";
+                    }
+                    else if (subLPR == "6318")
+                    {
+                        detectInfo.LPRResult.CarNum = "160호6318";
+                    }
 
-                        if (subLPR == "1109")
-                        {
-                            detectInfo.LPRResult.CarNum = "353러1109";
-                        }
-                        else if (subLPR == "4451")
-                        {
-                            detectInfo.LPRResult.CarNum = "01루4451";
-                        }
-                        else if (subLPR == "1963")
-                        {
-                            detectInfo.LPRResult.CarNum = "40오1963";
-                        }
-                        else if (subLPR == "2821")
-                        {
-                            detectInfo.LPRResult.CarNum = "56무2821";
-                        }
-                        else if (subLPR == "2982")
-                        {
-                            detectInfo.LPRResult.CarNum = "101호2982";
-                        }
-                        else if (subLPR == "2357")
-                        {
-                            detectInfo.LPRResult.CarNum = "104호2357";
-                        }
-                        else if (subLPR == "6318")
-                        {
-                            detectInfo.LPRResult.CarNum = "160호6318";
-                        }
-
+                    if (detectInfo.IsIntrudeCar)
+                    {                       
                         // Send Client 
-                        SendDetectCarToClient(detectInfo);
+                        Task t1 = Task.Run(() => SendDetectCarToClient(detectInfo));
 
                         // Send Led
-                        SendLedData(detectInfo);
+                        Task t2 = Task.Run(() => SendLedData(detectInfo));
+                    }
 
+                    if (IsUploadData)
+                    {
+                        // Upload DB
+                        await Task.Run(() => SaveDetectInfo(detectInfo));
+
+                        // Time Log
+                        await Task.Run(() => InsertTimeLog(detectInfo));
                     }
                     
                     detectInfo.IsChange = false;
@@ -817,6 +891,196 @@ namespace SCWSvr.Model
             return true;
         }
 
+        //==============================================================================
+        // [2020-11-29, By Shark] - 검지 차량 데이터 DB 업로드
+        //==============================================================================
+
+        public async Task SaveDetectInfo(DetectInfo detectinfo)
+        {
+            try
+            {
+                string strQuery = "";
+                bool isUpdate = false;
+
+                if (detectinfo.EventID != 0 && detectinfo.IsIntrudeCar)
+                {
+                    // Event Update
+                    isUpdate = true;
+
+                    strQuery = string.Format("UPDATE tb_event_info SET START_DATE_TIME='{0}', END_DATE_TIME='{1}', ENF_STEP_CD='003', CAR_NUM='{2}' WHERE event_id = '{3}';",
+                        detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        detectinfo.LPRResult.CarNum,
+                        detectinfo.EventID);
+                }
+                else if (detectinfo.EventID == 0)
+                {
+                    // Event Insert
+                    isUpdate = false;
+
+                    strQuery = string.Format("INSERT INTO tb_event_info " +
+                        "(EVENT_GUBUN_CD, EVENT_TYPE_ID, EVENT_NAME, DEVICE_ID, SITE_ID, REG_DATE_TIME, START_DATE_TIME, END_DATE_TIME, EVENT_STATUS_CD, FRAME_WIDTH, FRAME_HEIGHT, OBJECT_BOX_X, OBJECT_BOX_Y, OBJECT_BOX_WIDTH, OBJECT_BOX_HEIGHT, AREA_ID, ENF_STEP_CD, CAR_NUM, SIGUGUN_CD, DONG_CD, COMPANY_CD, USER_ID, INACCURACY_CD, ACCURACY_TYPE_CD, EVALUATION_ID) values " +
+                        "('002', '001', '정지선위반이벤트 ({0})', {1}, '{2}', '{3}', '{4}', '{5}', '002', 0, 0, 0, 0, 0, 0, {6}, '{7}', '{8}', '{9}', '{10}', '001', '{10}', '007', '001', 'SYSTEM'); " +
+                        "SELECT LAST_INSERT_ID() AS Result;",
+                        SiteName,
+                        GetDetectCamInfo().DBIdx,
+                        SiteID,
+                        detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        detectinfo.LaneID,
+                        detectinfo.IsIntrudeCar ? "002" : "001",
+                        detectinfo.LPRResult.CarNum,
+                        SigugunCode,
+                        DongCode,
+                        GlobalVariable.Instance().UserID);
+                }
+
+                if (strQuery == "")
+                    return;
+
+                if (isUpdate)
+                {
+                    // Event Update
+                    if (!GlobalVariable.Instance().DBInfo.ExcuteNonQuery(strQuery))
+                    {
+                        LogFile.WriteLog($"SaveDetectInfo Update Error\n(Query)\n{strQuery}");
+                        return;
+                    }
+                }
+                else
+                {
+                    // Event Insert
+                    SqlData data = GlobalVariable.Instance().DBInfo.ExcuteQuery(strQuery);
+
+                    if (data.Data == null)
+                    {
+                        LogFile.WriteLog($"SaveDetectInfo Insert Error\n(Query)\n{strQuery}");
+                        return;
+                    }
+
+                    detectinfo.EventID = uint.Parse(data.Data["Result"][0]);
+                }
+
+                // Image Server Upload
+                // 3회 재전송
+                for (int i = 0; i < 3; i++)
+                {
+                    if (ReqUploadImageData(isUpdate, detectinfo))
+                    {
+                        detectinfo.IsUploadData = true;
+                        break;
+                    }
+                }
+            }
+            catch(Exception ex)
+            {
+                LogFile.WriteLog($"SaveDetectInfo Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
+                return;
+            }
+            
+            
+        }
+
+        public bool ReqUploadImageData(bool isUpdate, DetectInfo detectinfo)
+        {
+            bool Result = false;
+
+            ServerInfo ImageServer = GlobalVariable.Instance().ImageServer;
+            string URL = $"http://{ImageServer.IP}:{ImageServer.Port}/";
+
+            string strID = "admin";
+            string strAuth = "********";
+            string strCmd = isUpdate ? "platform/updateEventImg.req" : "platform/saveEventImg.req";
+            URL = $"{URL}{strCmd}";
+
+            RequestMultipart multipart = new RequestMultipart(URL);
+
+            // Access id
+            multipart.AddParam("access_id", new FormText() { Text = strID });
+
+            // Access Token
+            multipart.AddParam("access_token", new FormText() { Text = strAuth });
+
+            // event_id
+            multipart.AddParam("event_id", new FormText() { Text = detectinfo.EventID.ToString() });
+
+            // site_id
+            multipart.AddParam("site_id", new FormText() { Text = SiteID });
+
+            // device_id
+            multipart.AddParam("device_id", new FormText() { Text = GetDetectCamInfo().DBIdx.ToString() });
+
+            string strSECD = "001";
+            string strDetectDate = detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss");
+
+            for (int i = 1; i <= 2; i++)
+            {
+                // ENF IMG SE CD
+                multipart.AddParam($"enf_img_se_cd_{i}", new FormText() { Text = strSECD });
+
+                // DetectDate
+                multipart.AddParam($"event_date_time{i}", new FormText() { Text = strDetectDate });
+
+                // order
+                multipart.AddParam($"ord_{i}", new FormText() { Text = i.ToString() });
+
+                if (i == 1)
+                {
+                    // LPR Image
+                    multipart.AddParam($"image_{i}", new FormFile()
+                    {
+                        ContentType = ContentTypes.JPEG,
+                        FilePath = detectinfo.LPRImageFilename
+                    });
+                }
+                else if (i == 2)
+                {
+                    // LPR Back Image
+                    multipart.AddParam($"image_{i}", new FormFile()
+                    {
+                        ContentType = ContentTypes.JPEG,
+                        FilePath = detectinfo.BackImageFilename
+                    });
+                }
+            }
+
+            ResponseData ResData = multipart.Send();
+
+            if (ResData.IsSuccess)
+            {
+                try
+                {
+                    JObject ResJson = JObject.Parse(ResData.Response);
+                    if (ResJson.ContainsKey("result_code"))
+                    {
+                        if (int.Parse(ResJson["result_code"].ToString()) == 0)
+                        {
+                            Result = true;
+                        }
+                        else
+                            Result = false;
+
+                    }
+                    else
+                        Result = false;
+
+                }
+                catch
+                {
+                    Result = false;
+
+                }
+            }
+            else
+            {
+                LogFile.WriteLog($"ReqUploadImageData Request Error\n(Exception)\n{ResData.Ex.Message}");
+                Result = false;
+            }
+
+            return Result;
+        }
+
         #endregion 
 
         //==============================================================================
@@ -824,19 +1088,14 @@ namespace SCWSvr.Model
         //==============================================================================
         #region [ Detect Func ]
         public async Task DetectFunc(int nDetectCount)
-        {
-            LogFile.WriteLog($"{SiteID} LOG 1");
-
+        { 
             OperMsg = $"{nDetectCount}차 단속을 시작 합니다. [사진 캡처]";
             LogFile.WriteLog($"{SiteID} " + OperMsg);
 
-            LogFile.WriteLog($"{SiteID} LOG 2");
 
 
             // 현재 이미지 Capture
             bool tf = await GetCaptureImage();
-
-            LogFile.WriteLog($"{SiteID} LOG end");
 
 
             if (!tf)
@@ -903,7 +1162,7 @@ namespace SCWSvr.Model
             LogFile.WriteLog($"{SiteID} " + OperMsg);
 
             // 결과 전송
-            SendDetectResult();
+            await Task.Run(() => SendDetectResult());
 
             OperMsg = "결과 전송 완료";
             LogFile.WriteLog($"{SiteID} " + OperMsg);

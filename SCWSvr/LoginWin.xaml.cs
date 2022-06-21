@@ -52,7 +52,8 @@ namespace SCWSvr
 
         public AuthInfo IsLogin(String userID, String userPwd)
         {
-            string strQuery = $"SELECT * FROM tb_user_info WHERE user_id='{userID}' AND user_pwd='{userPwd}'";
+
+            string strQuery = $"SELECT * FROM tb_user_info WHERE user_id='{userID}' AND user_pwd='{Security.Encryption.SHA256Hash(userPwd).ToUpper()}'";
 
             String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
 
