@@ -1,6 +1,7 @@
 ﻿using IctSkCommon;
 using IctSkCommon.Utils;
 using log4net;
+using Newtonsoft.Json.Linq;
 using SCWSvr.Model;
 using System;
 using System.Collections.Generic;
@@ -22,6 +23,42 @@ namespace SCWSvr.LPR
         public bool IsSuccess { set; get; }
 
         public double SpentTime { set; get; }
+
+        #region [ Serialize & Deserialize ]
+
+        public JObject Serialize()
+        {
+            JObject json = new JObject();
+
+            json["LPRRect_X"] = LPRRect.X.ToString();
+            json["LPRRect_Y"] = LPRRect.Y.ToString();
+            json["LPRRect_W"] = LPRRect.Width.ToString();
+            json["LPRRect_H"] = LPRRect.Height.ToString();
+            json[nameof(LPRResult)] = LPRResult.ToString();
+            json[nameof(CarNum)] = CarNum.ToString();
+            json[nameof(CarType)] = CarType.ToString();
+            json[nameof(IsSuccess)] = IsSuccess.ToString();
+            json[nameof(SpentTime)] = SpentTime.ToString();
+
+            return json;
+        }
+
+        public void Deserialize(JObject info)
+        {
+            int X = info["LPRRect_X"].ToString().ToInt();
+            int Y = info["LPRRect_Y"].ToString().ToInt();
+            int W = info["LPRRect_W"].ToString().ToInt();
+            int H = info["LPRRect_H"].ToString().ToInt();
+
+            LPRRect = new Rectangle(X, Y, W, H);
+            LPRResult = info[nameof(LPRResult)].ToString();
+            CarNum = info[nameof(CarNum)].ToString();
+            CarType = info[nameof(CarType)].ToString();
+            IsSuccess = bool.Parse(info[nameof(IsSuccess)].ToString());
+            SpentTime = info[nameof(SpentTime)].ToString().ToDouble();
+        }
+
+        #endregion
     }
 
     public class LPRManager : IDisposable
