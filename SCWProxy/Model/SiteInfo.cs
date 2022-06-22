@@ -347,6 +347,8 @@ namespace SCWProxy.Model
 
             String strCon = GlobalVariable.Instance.DBInfo.GetConnectString();
 
+            LogFile.WriteLog(strQuery, "QueryTest");
+
             try
             {
                 using (MySqlConnection conn = new MySqlConnection(strCon))
