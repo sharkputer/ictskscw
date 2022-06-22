@@ -182,11 +182,12 @@ namespace SCWProxy
 
                 DBInfo.LoadDBInfo();
 
-                LoadSCWSiteInfo();
-
                 LoadAuthInfo();
 
                 LoadServerInfo();
+
+                LoadSCWSiteInfo();
+
             }
 
         }

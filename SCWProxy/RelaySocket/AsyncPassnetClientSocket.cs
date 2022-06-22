@@ -242,7 +242,10 @@ namespace SCWProxy.RelaySocket
             String[] ips = ip.Split(new char[] { '.' });
 
             ip = String.Format("{0:D2}.{1:D2}.{2:D2}.{3:D2}",
-                ips[0], ips[1], ips[2], ips[3]);
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
 
             foreach (SiteInfo s in GlobalVariable.Instance.Sites)
             {

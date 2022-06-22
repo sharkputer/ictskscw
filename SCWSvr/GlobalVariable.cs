@@ -106,6 +106,39 @@ namespace SCWSvr
             #endregion
         }
 
+        public static class Temp
+        {
+            #region [ Prop ]
+
+            public static readonly string MainFolder = $@"{AppDomain.CurrentDomain.BaseDirectory}\Temp";
+
+            #endregion
+
+            #region [ Func ]
+
+            public static string SiteFolder(SiteInfo site) { return $@"{MainFolder}\{site.SiteID}"; }
+            public static string SiteDayFolder(SiteInfo site) { return $@"{SiteFolder(site)}\{DateTime.Now.ToString("yyyy-MM-dd")}"; }
+
+            #endregion
+        }
+
+        public static class Result
+        {
+            #region [ Prop ]
+
+            public static readonly string MainFolder = $@"{AppDomain.CurrentDomain.BaseDirectory}\Result";
+
+            #endregion
+
+            #region [ Func ]
+
+            public static string SiteFolder(SiteInfo site) { return $@"{MainFolder}\{site.SiteID}"; }
+            public static string SiteDayFolder(SiteInfo site) { return $@"{SiteFolder(site)}\{DateTime.Now.ToString("yyyy-MM-dd")}"; }
+
+
+            #endregion
+        }
+
         public static void ConfirmAndCreateFolder(string Path)
         {
             if (Directory.Exists(Path) == false)
@@ -191,6 +224,7 @@ namespace SCWSvr
 
         public bool IsUseFailover { get; set; }
         public double FailoverSavePercent { get; set; }
+        public bool IsConnectUpload { get; set; } = false;
 
         //==============================================================================
         // [2020-11-29, By Pointor] - LPR Manager
@@ -222,15 +256,257 @@ namespace SCWSvr
 
             LoadSystemInfo();
 
+
+            StartCheckTempResultData();
         }
 
         public void DeInit()
         {
-            if(LPREngine != null)
+            if (LPREngine != null)
             {
                 LPREngine.Dispose();
             }
         }
+
+        #region [ Temp & Result ]
+
+        DateTime ThreadCheckTempResultData = DateTime.Now;
+
+        public void StartCheckTempResultData()
+        {
+            Task t = Task.Run(() => CheckTempResultData());
+        }
+
+        public void StopCheckTempResultData()
+        {
+            ThreadCheckTempResultData = DateTime.Now;
+        }
+
+        public void RestartCheckTempResultData()
+        {
+            StopCheckTempResultData();
+            StartCheckTempResultData();
+        }
+
+        async void CheckTempResultData()
+        {
+            DateTime CurrentThreadStartTime = DateTime.Now;
+            await Task.Delay(TimeSpan.FromSeconds(2));
+
+            while (DateTime.Compare(ThreadCheckTempResultData, CurrentThreadStartTime) <= 0)
+            {
+                try
+                {
+                    DeleteTemp();
+
+                    DeleteResult();
+                }
+                catch(Exception ex)
+                {
+                    LogFile.WriteLog($"CheckTempResultData() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
+                }
+                finally
+                {
+                    await Task.Delay(TimeSpan.FromHours(1));
+                }
+            }
+
+        }
+
+        void DeleteTemp()
+        {
+            DirectoryInfo TempDir = new DirectoryInfo(PathInfo.Temp.MainFolder);
+            DateTime RemoveStartDay = DateTime.Now.AddDays(TempSaveDay * -1);
+
+            foreach (DirectoryInfo TempSiteDir in TempDir.GetDirectories())
+            {
+                foreach (DirectoryInfo TempSiteDayDir in TempSiteDir.GetDirectories())
+                {
+                    try
+                    {
+                        DateTime DirDate = DateTime.ParseExact(TempSiteDayDir.Name, "yyyy-MM-dd", null);
+
+                        if (DateTime.Compare(RemoveStartDay, DirDate) >= 0)
+                        {
+                            TempSiteDayDir.Delete(true);
+                        }
+                    }
+                    catch(Exception ex)
+                    {
+                        LogFile.WriteLog($"DeleteTemp() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
+                    }
+                }
+            }
+        }
+
+        void DeleteResult()
+        {
+            DirectoryInfo ResultDir = new DirectoryInfo(PathInfo.Result.MainFolder);
+            DateTime RemoveStartDay = DateTime.Now.AddDays(ResultSaveDay * -1);
+
+            foreach (DirectoryInfo ResultSiteDir in ResultDir.GetDirectories())
+            {
+                foreach (DirectoryInfo ResultSiteDayDir in ResultSiteDir.GetDirectories())
+                {
+                    try
+                    {
+                        DateTime DirDate = DateTime.ParseExact(ResultSiteDayDir.Name, "yyyy-MM-dd", null);
+
+                        if (DateTime.Compare(RemoveStartDay, DirDate) >= 0)
+                        {
+                            ResultSiteDayDir.Delete(true);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        LogFile.WriteLog($"DeleteResult() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
+                    }
+                }
+            }
+        }
+
+        #endregion
+
+        #region [ Failover ]
+
+        DateTime ThreadFailoverData = DateTime.Now;
+
+        public void StartFailoverData()
+        {
+            Task t = Task.Run(() => FailoverData());
+        }
+
+        public void StopFailoverData()
+        {
+            ThreadFailoverData = DateTime.Now;
+        }
+
+        public void RestartFailoverData()
+        {
+            StopFailoverData();
+            StartFailoverData();
+        }
+
+        async void FailoverData()
+        {
+            DateTime CurrentThreadStartTime = DateTime.Now;
+            await Task.Delay(TimeSpan.FromSeconds(2));
+
+            while (DateTime.Compare(ThreadFailoverData, CurrentThreadStartTime) <= 0)
+            {
+                try
+                {
+                    CheckFailoverData();
+                }
+                catch(Exception ex)
+                {
+                    LogFile.WriteLog($"FailoverData() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
+                }
+                finally
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(5));
+
+                }
+
+            }
+        }
+
+        void CheckFailoverData()
+        {            
+            DeleteFailoverData();
+
+            if (IsConnectUpload)
+            {
+                DirectoryInfo FailoverDir = new DirectoryInfo(PathInfo.Failover.BeforeUpload.Folder);
+
+                // 파일 쉐어링 안전 때문에 이틀 전날까지만
+                DateTime SendStartDay = DateTime.Now.AddDays(-2);
+
+                foreach (DirectoryInfo FailoverDataDir in FailoverDir.GetDirectories())
+                {
+                    DateTime DirDate = DateTime.ParseExact(FailoverDataDir.Name, "yyyy-MM-dd", null);
+
+                    if (DateTime.Compare(SendStartDay, DirDate) >= 0)
+                    {
+                        SendFailoverData(FailoverDir);
+
+                        if (FailoverDataDir.GetDirectories().Length == 0)
+                            FailoverDataDir.Delete(true);
+                    }
+                }
+            }           
+        }
+
+        /// <summary>
+        /// 남은 용량 체크 후 날짜 순으로 정렬 및 오래된 데이터 부터 삭제 작업 시작
+        /// </summary>
+        void DeleteFailoverData()
+        {
+            if (!IsDeleteSize())
+                return;
+
+            var OrderDir = new DirectoryInfo(PathInfo.Failover.BeforeUpload.Folder).GetDirectories().OrderBy(di => di.Name);
+
+            foreach (DirectoryInfo di in OrderDir)
+            {
+                di.Delete(true);
+
+                if (!IsDeleteSize())
+                    break;
+            }
+        }
+
+        bool IsDeleteSize()
+        {
+            bool IsDelete = false;
+
+            string root = Path.GetPathRoot(System.Reflection.Assembly.GetEntryAssembly().Location);
+            DriveInfo drive = new DriveInfo(root);
+
+            long TotalSize = drive.TotalSize;
+            long AvailableSize = drive.AvailableFreeSpace;
+            double UseRatio = (double)(TotalSize - AvailableSize) / (double)TotalSize;
+
+            if (UseRatio >= FailoverSavePercent)
+                IsDelete = true;
+            else
+                IsDelete = false;
+
+            return IsDelete;
+        }
+
+        void SendFailoverData(DirectoryInfo di)      
+        {
+            foreach (DirectoryInfo FailoverData in di.GetDirectories()) 
+            {
+                try
+                {
+                    JObject Failoverjson = JObject.Parse(File.ReadAllText($@"{FailoverData.FullName}\Failover.json"));
+
+                    SiteInfo site = new SiteInfo();
+                    site.DeserializeFailover(Failoverjson);
+
+                    foreach (var dinfo in site.DetectDic)
+                    {
+                        dinfo.Value.LPRImageFilename = $@"{FailoverData.FullName}\{dinfo.Key}\LPRImageFilename.jpg";
+                        dinfo.Value.BackImageFilename = $@"{FailoverData.FullName}\{dinfo.Key}\BackImageFilename.jpg";
+
+                        site.SaveDetectInfo(dinfo.Value);
+                        site.InsertTimeLog(dinfo.Value);
+                    }
+
+                    FailoverData.Delete(true);
+                }
+                catch(Exception ex)
+                {
+                    LogFile.WriteLog($"SendFailoverData() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
+
+                }
+
+            }
+        }
+
+        #endregion
 
         #region [ Load Data ]
 
@@ -698,7 +974,6 @@ namespace SCWSvr
             ExecuteQuery(strQuery);
         }
         #endregion
-
 
         #region [ Utils ]
 

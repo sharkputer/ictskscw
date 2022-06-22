@@ -90,7 +90,28 @@ namespace SCWSvr.Model
             return json;
         }
 
-        public 
+        public void Deserialize(JObject json)
+        {
+            LaneID = json[nameof(LaneID)].ToString().ToInt();
+            int X = json["CarBoundary_X"].ToString().ToInt();
+            int Y = json["CarBoundary_Y"].ToString().ToInt();
+            int W = json["CarBoundary_W"].ToString().ToInt();
+            int H = json["CarBoundary_H"].ToString().ToInt();
+            CarBoundary = new Rectangle(X, Y, W, H);
+            IsChange = bool.Parse(json[nameof(IsChange)].ToString());
+            LPRResult = new LPRData();
+            LPRResult.Deserialize(json[nameof(LPRResult)] as JObject);
+
+            string DtFormat = "yyyy-MM-dd HH:mm:ss:fff";
+
+            DetectTime = DateTime.ParseExact(json[nameof(DetectTime)].ToString(), DtFormat, null);
+            SignalTime = DateTime.ParseExact(json[nameof(SignalTime)].ToString(), DtFormat, null);
+            RecvAITime = DateTime.ParseExact(json[nameof(RecvAITime)].ToString(), DtFormat, null);
+            LPRtime = DateTime.ParseExact(json[nameof(LPRtime)].ToString(), DtFormat, null);
+            SendLEDTime = DateTime.ParseExact(json[nameof(SendLEDTime)].ToString(), DtFormat, null);
+            IsIntrudeCar = bool.Parse(json[nameof(IsIntrudeCar)].ToString());
+
+        }
 
         #endregion
 

@@ -85,7 +85,7 @@ namespace SCWSvr.Model
 
         // Detect Car info
         bool IsCurrentDetectUpload { get; set; } = false;
-        Dictionary<int, DetectInfo> DetectDic = new Dictionary<int, DetectInfo>();
+        public Dictionary<int, DetectInfo> DetectDic = new Dictionary<int, DetectInfo>();
 
         //LPR
         string LPRHeader { set; get; }
@@ -105,6 +105,12 @@ namespace SCWSvr.Model
             }
 
             IsCurrentDetectUpload = false;
+
+            TempDir = $@"{PathInfo.Temp.SiteDayFolder(this)}\";
+            ResultDir = $@"{PathInfo.Result.SiteDayFolder(this)}\";
+
+            Directory.CreateDirectory(TempDir);
+            Directory.CreateDirectory(ResultDir);
         }
 
         public void OnLaneCount(int nCount)
@@ -149,8 +155,11 @@ namespace SCWSvr.Model
         {
             SiteID = siteID;
 
-            TempDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Temp\{SiteID}\";
-            ResultDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Result\{SiteID}\";
+            //TempDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Temp\{SiteID}\";
+            //ResultDir = $@"{AppDomain.CurrentDomain.BaseDirectory}Result\{SiteID}\";
+
+            TempDir = $@"{PathInfo.Temp.SiteDayFolder(this)}\";
+            ResultDir = $@"{PathInfo.Result.SiteDayFolder(this)}\";
 
             Directory.CreateDirectory(TempDir);
             Directory.CreateDirectory(ResultDir);
@@ -285,7 +294,7 @@ namespace SCWSvr.Model
             }
 
             // 데이터 업로드 확인 부분
-            if (GlobalVariable.Instance().IsUseFailover && (!IsUploadData)) 
+            if (GlobalVariable.Instance().IsUseFailover && (!IsCurrentDetectUpload)) 
                 MakeFailOverFile();
 
         }
@@ -301,7 +310,27 @@ namespace SCWSvr.Model
                 {
                     string SaveFolderPath = $@"{PathInfo.Failover.BeforeUpload.GetSaveFolderPath()}\{detectinfo.DetectTime.ToString("HH-mm-ss-fff")}_{SiteID}_{Lane}";
 
+                    JObject FailoverData = SerializeFailover();
 
+                    PathInfo.ConfirmAndCreateFolder(SaveFolderPath);
+
+                    // Save Serialize
+                    string SerializePath = $@"{SaveFolderPath}\Failover.json";
+                    File.WriteAllText(SerializePath, FailoverData.ToString());
+
+                    // Save Image
+                    foreach (var detection in DetectDic)
+                    {
+                        string imagefolderpath = $@"{SaveFolderPath}\{detection.Key}";
+
+                        string LPRImageFilePath = $@"{imagefolderpath}\LPRImageFilename.jpg";
+                        string BackImageFilenamePath = $@"{imagefolderpath}\BackImageFilename.jpg";
+
+                        PathInfo.ConfirmAndCreateFolder(imagefolderpath);
+
+                        File.Copy(detection.Value.LPRImageFilename, LPRImageFilePath, true);
+                        File.Copy(detection.Value.BackImageFilename, BackImageFilenamePath, true);
+                    }
                 }
 
             }
@@ -386,8 +415,8 @@ namespace SCWSvr.Model
 
 
             _RecvImageTime = DateTime.Now;
-            CamOrgName = TempDir + _RecvImageTime.ToString("yyyy_MM_dd_HH_mm_ss") + ".jpg";           
-
+            CamOrgName = TempDir + _RecvImageTime.ToString("yyyy_MM_dd_HH_mm_ss") + ".jpg";   
+  
             try
             {
                 using (MyWebClient client = new MyWebClient())
@@ -968,8 +997,13 @@ namespace SCWSvr.Model
                 {
                     if (ReqUploadImageData(isUpdate, detectinfo))
                     {
-                        detectinfo.IsUploadData = true;
+                        IsCurrentDetectUpload = true;
+                        GlobalVariable.Instance().IsConnectUpload = true;
                         break;
+                    }
+                    else if (i == 2)
+                    {
+                        GlobalVariable.Instance().IsConnectUpload = false;
                     }
                 }
             }
@@ -1171,6 +1205,69 @@ namespace SCWSvr.Model
         #endregion
 
         #region [ Serialize & Deserialize ]
+
+        public JObject SerializeFailover()
+        {
+            JObject json = new JObject();
+
+            json[nameof(SiteID)] = SiteID.ToString();
+            json[nameof(SiteName)] = SiteName.ToString();
+            json[nameof(ServerId)] = ServerId.ToString();
+            json[nameof(SiteDesc)] = SiteDesc.ToString();
+            json[nameof(SigugunCode)] = SigugunCode.ToString();
+            json[nameof(DongCode)] = DongCode.ToString();
+            json[nameof(Title)] = Title.ToString();
+            json[nameof(LaneCount)] = LaneCount.ToString();
+
+            JArray dinfos = new JArray();
+            foreach (DeviceInfo dinfo in DeviceList)
+            {
+                dinfos.Add(dinfo.Serialize());
+            }
+            json[nameof(DeviceList)] = dinfos;
+
+            JArray DetectArray = new JArray();
+            foreach (var detectinfo in DetectDic)
+            {
+                JObject detectjson = new JObject();
+                detectjson["key"] = detectinfo.Key.ToString();
+                detectjson["value"] = detectinfo.Value.Serialize();
+            }
+
+            json[nameof(DetectDic)] = DetectArray;
+
+            return json;
+        }
+
+        public void DeserializeFailover(JObject json)
+        {
+            SiteName = json[nameof(SiteName)].ToString();
+            ServerId = json[nameof(ServerId)].ToString().ToInt();
+            SiteDesc = json[nameof(SiteDesc)].ToString();
+            SigugunCode = json[nameof(SigugunCode)].ToString();
+            DongCode = json[nameof(DongCode)].ToString();
+            Title = json[nameof(Title)].ToString();
+            LaneCount = json[nameof(LaneCount)].ToString().ToInt();
+
+            JArray DeviceArray = JArray.Parse(json[nameof(DeviceList)].ToString());
+            foreach (JObject dinfo in DeviceArray)
+            {
+                DeviceInfo deviceinfo = new DeviceInfo();
+                deviceinfo.Deserialize(dinfo, this);
+                DeviceList.Add(deviceinfo);
+            }
+
+            JArray DetectArray = JArray.Parse(json[nameof(DetectDic)].ToString());
+            foreach (JObject dinfo in DetectArray)
+            {
+                int key = dinfo["key"].ToString().ToInt();
+
+                DetectInfo detectinfo = new DetectInfo();
+                detectinfo.Deserialize(dinfo["value"] as JObject);
+
+                DetectDic.Add(key, detectinfo);
+            }
+        }
 
         public JObject Serialize()
         {
