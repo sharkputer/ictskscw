@@ -301,25 +301,32 @@ namespace SCWSvr.Model
 
         public void MakeFailOverFile()
         {
-            foreach (var detectkv in DetectDic)
+            bool isMake = false;
+            foreach(var detection in DetectDic)
             {
-                int Lane = detectkv.Key;
-                DetectInfo detectinfo = detectkv.Value;
-
-                if (detectinfo.CarBoundary != null)
+                if (detection.Value.CarBoundary != null)
                 {
-                    string SaveFolderPath = $@"{PathInfo.Failover.BeforeUpload.GetSaveFolderPath()}\{detectinfo.DetectTime.ToString("HH-mm-ss-fff")}_{SiteID}_{Lane}";
+                    isMake = true;
+                    break;
+                }
+            }
 
-                    JObject FailoverData = SerializeFailover();
+            if (isMake)
+            {
+                string SaveFolderPath = $@"{PathInfo.Failover.BeforeUpload.GetSaveFolderPath()}\{DateTime.Now.ToString("HH-mm-ss-fff")}_{SiteID}";
 
-                    PathInfo.ConfirmAndCreateFolder(SaveFolderPath);
+                JObject FailoverData = SerializeFailover();
 
-                    // Save Serialize
-                    string SerializePath = $@"{SaveFolderPath}\Failover.json";
-                    File.WriteAllText(SerializePath, FailoverData.ToString());
+                PathInfo.ConfirmAndCreateFolder(SaveFolderPath);
 
-                    // Save Image
-                    foreach (var detection in DetectDic)
+                // Save Serialize
+                string SerializePath = $@"{SaveFolderPath}\Failover.json";
+                File.WriteAllText(SerializePath, FailoverData.ToString());
+
+                // Save Image
+                foreach (var detection in DetectDic)
+                {
+                    if (detection.Value.CarBoundary != null)
                     {
                         string imagefolderpath = $@"{SaveFolderPath}\{detection.Key}";
 
@@ -332,8 +339,9 @@ namespace SCWSvr.Model
                         File.Copy(detection.Value.BackImageFilename, BackImageFilenamePath, true);
                     }
                 }
-
             }
+
+            
         }
 
         public async void UpdateSignalState(SignalColor color)
@@ -1229,9 +1237,13 @@ namespace SCWSvr.Model
             JArray DetectArray = new JArray();
             foreach (var detectinfo in DetectDic)
             {
-                JObject detectjson = new JObject();
-                detectjson["key"] = detectinfo.Key.ToString();
-                detectjson["value"] = detectinfo.Value.Serialize();
+                if (detectinfo.Value.CarBoundary != null)
+                {
+                    JObject detectjson = new JObject();
+                    detectjson["key"] = detectinfo.Key.ToString();
+                    detectjson["value"] = detectinfo.Value.Serialize();
+                    DetectArray.Add(detectjson);
+                }
             }
 
             json[nameof(DetectDic)] = DetectArray;

@@ -261,13 +261,19 @@ namespace SCWSvr
                         // 3. 신호 상태 값 업데이트
                         Task t3 = Task.Run(() => siteInfo.UpdateSignalState(strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green));
                     }
+
+                    JObject json = new JObject();
+                    json["result_code"] = "0";
+                    json["result_desc"] = "success";
+
+                    response = json.ToString();
                 }
             }
             catch (Exception ex)
             {
                 JObject json = new JObject();
                 json["result_code"] = "99";
-                json["result_desc"] = "Failed";
+                json["result_desc"] = "failed";
 
                 response = json.ToString();
 
