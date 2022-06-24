@@ -258,6 +258,8 @@ namespace SCWSvr
 
 
             StartCheckTempResultData();
+
+            StartFailoverData();
         }
 
         public void DeInit()
