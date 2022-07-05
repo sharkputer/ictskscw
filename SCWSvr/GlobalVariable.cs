@@ -532,6 +532,9 @@ namespace SCWSvr
 
             IsUseFailover = bool.Parse((AppConfiguration.GetAppConfig("IsUseFailover") == null ? "false" : AppConfiguration.GetAppConfig("IsUseFailover")));
             FailoverSavePercent = double.Parse((AppConfiguration.GetAppConfig("FailoverSaveDataDrivePercent") == null ? "0.8" : AppConfiguration.GetAppConfig("FailoverSaveDataDrivePercent")));
+
+            // 최대치 조정
+            FailoverSavePercent = FailoverSavePercent >= 0.8 ? 0.8 : FailoverSavePercent;
         }
 
 
