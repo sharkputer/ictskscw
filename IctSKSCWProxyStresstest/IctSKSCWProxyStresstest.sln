@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 15
+VisualStudioVersion = 15.0.28307.1927
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IctSKSCWProxyStresstest", "IctSKSCWProxyStresstest.csproj", "{4DEA70D0-86F5-4E5F-A5FE-F18B53CDECEC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IctSkCommon", "..\..\ictskcommon\IctSkCommon\IctSkCommon.csproj", "{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{4DEA70D0-86F5-4E5F-A5FE-F18B53CDECEC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4DEA70D0-86F5-4E5F-A5FE-F18B53CDECEC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4DEA70D0-86F5-4E5F-A5FE-F18B53CDECEC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4DEA70D0-86F5-4E5F-A5FE-F18B53CDECEC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {7AEEB9CD-5B9C-4654-9227-8A91D8A13E28}
+	EndGlobalSection
+EndGlobal
