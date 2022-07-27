@@ -147,6 +147,8 @@ namespace SCWSvr.Model
             LPRHeader = (AppConfiguration.GetAppConfig("LPRHeader") == null ? "***" : AppConfiguration.GetAppConfig("LPRHeader"));
             LPRLenghtFromEnd = (AppConfiguration.GetAppConfig("LPRLenghtFromEnd") == null ? 5 : int.Parse(AppConfiguration.GetAppConfig("LPRLenghtFromEnd")));
 
+            LoadSiteExtInfo();
+
             IsUploadData = bool.Parse((AppConfiguration.GetAppConfig("IsUploadData") == null ? "false" : AppConfiguration.GetAppConfig("IsUploadData")));
         }
 
@@ -826,10 +828,10 @@ namespace SCWSvr.Model
                     if (IsUploadData)
                     {
                         // Upload DB
-                        await Task.Run(() => SaveDetectInfo(detectInfo));
+                        Task t1 = Task.Run(() => SaveDetectInfo(detectInfo));
 
                         // Time Log
-                        await Task.Run(() => InsertTimeLog(detectInfo));
+                        Task t2 = Task.Run(() => InsertTimeLog(detectInfo));
                     }
                     
                     detectInfo.IsChange = false;
@@ -1277,7 +1279,7 @@ namespace SCWSvr.Model
                 DetectInfo detectinfo = new DetectInfo();
                 detectinfo.Deserialize(dinfo["value"] as JObject);
 
-                DetectDic.Add(key, detectinfo);
+                DetectDic[key] = detectinfo;
             }
         }
 
@@ -1306,6 +1308,7 @@ namespace SCWSvr.Model
 
         public void Deserialize(JObject json)
         {
+            SiteID = json[nameof(SiteID)].ToString();
             SiteName = json[nameof(SiteName)].ToString();
             ServerId = json[nameof(ServerId)].ToString().ToInt();
             SiteDesc = json[nameof(SiteDesc)].ToString();

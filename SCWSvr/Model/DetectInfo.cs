@@ -77,7 +77,7 @@ namespace SCWSvr.Model
             json["CarBoundary_X"] = CarBoundary.Value.X.ToString();
             json["CarBoundary_Y"] = CarBoundary.Value.Y.ToString();
             json["CarBoundary_W"] = CarBoundary.Value.Width.ToString();
-            json["carBoundary_H"] = CarBoundary.Value.Height.ToString();
+            json["CarBoundary_H"] = CarBoundary.Value.Height.ToString();
             json[nameof(IsChange)] = IsChange.ToString();
             json[nameof(LPRResult)] = LPRResult.Serialize();
             json[nameof(DetectTime)] = DetectTime.ToString("yyyy-MM-dd HH:mm:ss:fff");

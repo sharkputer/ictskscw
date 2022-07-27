@@ -200,6 +200,9 @@ namespace SCWSvr.Model
             Model = json[nameof(Model)].ToString();
             DevName = json[nameof(DevName)].ToString();
             EventGroupID = json[nameof(EventGroupID)].ToString().ToInt();
+            DevType = json[nameof(DevType)].ToString();
+            EnfTypeCD = json[nameof(EnfTypeCD)].ToString();
+
             Site = site;
 
             JArray ainfos = JArray.Parse(json[nameof(AreaList)].ToString());

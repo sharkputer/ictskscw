@@ -407,7 +407,6 @@ namespace SCWSvr
                 finally
                 {
                     await Task.Delay(TimeSpan.FromMinutes(5));
-
                 }
 
             }
@@ -430,7 +429,7 @@ namespace SCWSvr
 
                     if (DateTime.Compare(SendStartDay, DirDate) >= 0)
                     {
-                        SendFailoverData(FailoverDir);
+                        SendFailoverData(FailoverDataDir);
 
                         if (FailoverDataDir.GetDirectories().Length == 0)
                             FailoverDataDir.Delete(true);
@@ -984,7 +983,7 @@ namespace SCWSvr
 
         public static String GetINIFilename()
         {
-            return AppDomain.CurrentDomain.BaseDirectory + @"Setting\itcskscwsvr.ini";
+            return AppDomain.CurrentDomain.BaseDirectory + @"Setting\IctSKSCWSvr.ini";
         }
 
         private int nEventID = 0;
