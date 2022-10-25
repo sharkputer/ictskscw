@@ -251,15 +251,17 @@ namespace SCWSvr
                     if (siteInfo != null)
                     {
                         // 1. 연결된 클라이언트에 신호변경 이벤트 전송
-                        Task t1 = Task.Run(() => SendSignalLightInfoToAllClient(obj));
+                        Task.Run(() => SendSignalLightInfoToAllClient(obj));
 
                         // 2. 정지선 처리
-                        Task t2 = Task.Run(() =>
+                        Task.Run(() =>
                         siteInfo.DoDetect(
                             (strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green)));
 
                         // 3. 신호 상태 값 업데이트
-                        Task t3 = Task.Run(() => siteInfo.UpdateSignalState(strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green));
+                        Task.Run(() => siteInfo.UpdateSignalState(strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green));
+
+                        Task.Run(() => siteInfo.SendLedSignalData((strColor == "0" ? SignalColor.Signal_Red : SignalColor.Signal_Green)));
                     }
 
                     JObject json = new JObject();
@@ -290,7 +292,7 @@ namespace SCWSvr
 
         #endregion
 
-        public async void SendSignalLightInfoToAllClient(JObject obj)
+        public async Task SendSignalLightInfoToAllClient(JObject obj)
         {
             foreach (ClientInfo cli in GlobalVariable.Instance().Clients)
             {
@@ -348,7 +350,7 @@ namespace SCWSvr
             StartLEDPingState();
         }
 
-        async void LEDPingState()
+        async Task LEDPingState()
         {
             DateTime CurrentThreadStartTime = DateTime.Now;
             await Task.Delay(TimeSpan.FromSeconds(5));
