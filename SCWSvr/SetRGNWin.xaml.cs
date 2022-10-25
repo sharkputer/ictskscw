@@ -129,8 +129,8 @@ namespace SCWSvr
                         Pt4 = new System.Drawing.Point(init_x, init_y + height),
                         //Width = 640,
                         //Height = 480,
-                        Width = 1920,
-                        Height = 1080,
+                        Width = 3840,
+                        Height = 2160,
                         ZoneID = ZoneInfo.LaneArea,
                         LaneID = i + 1
                     };
@@ -149,8 +149,8 @@ namespace SCWSvr
                     Pt4 = new System.Drawing.Point(init_x + width, init_y),
                     //Width = 640,
                     //Height = 480,
-                    Width = 1920,
-                    Height = 1080,
+                    Width = 3840,
+                    Height = 2160,
                     ZoneID = ZoneInfo.StopLine
                 };
 
