@@ -1,6 +1,5 @@
 ﻿using IctSkCommon;
 using IctSkCommon.Utils;
-using log4net;
 using MySql.Data.MySqlClient;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -120,7 +119,6 @@ namespace SCWProxy
 
     public class GlobalVariable
     {
-        private static readonly ILog log = LogManager.GetLogger(typeof(GlobalVariable));
 
         #region [ Singleton ]
 
@@ -771,6 +769,20 @@ namespace SCWProxy
 
             return true;
         }
+
+        public List<SiteInfo> GetSiteByDevIP(string ip)
+        {
+            List<SiteInfo> DevSite = new List<SiteInfo>();
+
+            foreach (var site in Sites)
+            {
+                if (site.FindDevByIP(ip) != null)
+                    DevSite.Add(site);
+            }
+
+            return DevSite;
+        }
+
         #endregion
 
     }

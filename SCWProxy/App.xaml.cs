@@ -1,6 +1,4 @@
 ﻿using IctSkCommon.Utils;
-using log4net;
-using log4net.Config;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -20,12 +18,9 @@ namespace SCWProxy
     public partial class App : Application
     {
         System.Threading.Mutex _mutex = null;
-        private static readonly ILog log = LogManager.GetLogger(typeof(App));
 
         protected override void OnStartup(StartupEventArgs e)
         {
-            XmlConfigurator.Configure(new FileInfo("log4net.xml"));
-
             string mutexName = "SCWProxy";
             bool isCreatedNew = false;
 

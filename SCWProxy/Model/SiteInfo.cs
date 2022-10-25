@@ -9,7 +9,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using SCWProxy.RelaySocket;
-using log4net;
 using MySql.Data.MySqlClient;
 using IctSkCommon;
 using System.Windows.Threading;
@@ -20,9 +19,6 @@ namespace SCWProxy.Model
 {
     public class SiteInfo : Notifier
     {
-
-        private static readonly ILog log = LogManager.GetLogger(typeof(SiteInfo));
-
 
         public String SiteID { set; get; }
         public String SiteName { set; get; }
@@ -81,6 +77,8 @@ namespace SCWProxy.Model
         bool IsUseCudo { get; set; } = false;
 
         public ObservableCollection<DeviceInfo> DeviceList { set; get; }
+
+        public ControlDevState CurrentControlDevState { get; set; } = null;
 
         public SiteInfo()
         {
@@ -182,9 +180,10 @@ namespace SCWProxy.Model
         }
 
 
-        public async void SignalChange(SignalColor color)
+        public async Task SignalChange(SignalColor color)
         {
             OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}, Time => {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}";
+            LogFile.WriteLog(OperMsg);
 
             if (SigColor == color)
                 return;
@@ -194,6 +193,25 @@ namespace SCWProxy.Model
             SigColor = color;
 
             // 전광판에 데이터 전달
+            SendAllLED(color);
+
+            String strSendData = MakeSignalData(color);
+
+            // SCWSrv에 데이터 전달
+            SendSCWSrv(strSendData);
+
+            if (IsUseCudo)
+                // 쿠도 모듈에 데이터 전달
+                SendCudoModule(strSendData);
+
+            // DB 상태값 업데이트 
+            DBDeviceUpdate(color);
+
+
+        }
+
+        public async Task SendAllLED(SignalColor color)
+        {
             foreach (DeviceInfo d in DeviceList)
             {
                 if (d.DevType == "006" || d.DevType == "020" || d.DevType == "021") // 스마트횡단보도용 전광판(006), DFS 전광판(020), 보행신호처리 세로전광판(021)
@@ -208,25 +226,9 @@ namespace SCWProxy.Model
                         LogFile.WriteLog($"[{SiteName}]" + strRet + " " + ledUrl);
                 }
             }
-
-            String strSendData = MakeSignalData(color);
-
-            // SCWSrv에 데이터 전달
-            SendSCWSrv(strSendData);
-
-            // 쿠도 모듈에 데이터 전달
-            SendCudoModule(strSendData);
-
-            if (IsUseCudo)
-                SendCudoModule(strSendData);
-
-            // DB 상태값 업데이트 
-            DBDeviceUpdate(color);
-
-
         }
 
-        public async void DBDeviceUpdate(SignalColor signal)
+        public async Task DBDeviceUpdate(SignalColor signal)
         {
             string Query = "";
 
@@ -234,13 +236,13 @@ namespace SCWProxy.Model
                 , DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), signal == SignalColor.Signal_Red ? "적색" : "녹색",
                 SiteID);
 
-            //LogFile.WriteLog($"{SiteID} DBDeviceUpdate -> {Query}");
+            LogFile.WriteLog($"[{SiteName}] => 장비 정보 업데이트");
 
             GlobalVariable.Instance.ExecuteQuery(Query);
         }
 
 
-        public async void SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime)
+        public async Task SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime)
         {
 
             if (color == SignalColor.Signal_Red)
@@ -289,7 +291,7 @@ namespace SCWProxy.Model
             SendExtendDetectServer(strSendData);
         }
 
-        public async void SendSCWSrv(string strSendData)
+        public async Task SendSCWSrv(string strSendData)
         {
             LogFile.WriteLog($"[{SiteID}] - 정지선 위반 단속서버로 신호정보를 전송합니다. {(SigColor == SignalColor.Signal_Red ? "[ Red ]" : "[ Green ]")}");
 
@@ -299,20 +301,20 @@ namespace SCWProxy.Model
             String strScwSvrRet = await SendJsonData(url, strSendData);
 
             if (strScwSvrRet == "")
-                LogFile.WriteLog($"[{SiteName}]" + strScwSvrRet + " " + url);
+                LogFile.WriteLog($"[{SiteName}] => 단속서버 신호 전송 : {strScwSvrRet} {url}");
         }
 
-        public async void SendCudoModule(string strSendData)
+        public async Task SendCudoModule(string strSendData)
         {
             ServerInfo CudoSvr = GlobalVariable.Instance.CudoIntellivixModule;
             string url1 = $"http://{CudoSvr.IP}:{CudoSvr.Port}/signallight/setColor.req";
             String strCudoRet = await SendJsonData(url1, strSendData);
 
             if (strCudoRet == "")
-                LogFile.WriteLog($"[{SiteName}]" + strCudoRet + " " + url1);
+                LogFile.WriteLog($"[{SiteName}] => 유동인구 모듈 데이터 전송 : {strCudoRet} {url1}");
         }
 
-        public async void SendExtendDetectServer(string strSendData)
+        public async Task SendExtendDetectServer(string strSendData)
         {
             SendExtendDetectSvrTime = DateTime.Now;
 
@@ -326,11 +328,11 @@ namespace SCWProxy.Model
                 LogFile.WriteLog($"[{SiteName}]" + strExtendDetectSvrRet + " " + url1);
         }
 
-        public int UnauthorizedCrossing(String strIP)
+        public async Task<int> UnauthorizedCrossing(String strIP)
         {
             OperMsg = $"=> 안전영역감지 이벤트 발생!!";
 
-            LogFile.WriteLog($"[{SiteName}] => 안전영역감지 이벤트 발생!!");
+            LogFile.WriteLog($"[{SiteName}] => 안전영역감지 이벤트 발생");
             int nRet = 0;
 
             DeviceInfo devInfo = FindDevByIP(strIP);
@@ -346,8 +348,6 @@ namespace SCWProxy.Model
                 $" '002', '001','', '{SigugunCode}', '{DongCode}', '{devInfo.Maker}', 'SYSTEM')";
 
             String strCon = GlobalVariable.Instance.DBInfo.GetConnectString();
-
-            LogFile.WriteLog(strQuery, "QueryTest");
 
             try
             {

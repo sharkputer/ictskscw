@@ -1,6 +1,5 @@
 ﻿using IctSkCommon.Tcp;
 using IctSkCommon.Utils;
-using log4net;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +12,6 @@ namespace SCWProxy.RelaySocket
 {
     public class AsyncPassnetServerSocket
     {
-        private readonly ILog log = LogManager.GetLogger(typeof(AsyncPassnetServerSocket));
 
         // 클라이언트 접속 이벤트
         public event DelOnSocketEvent OnNewClientConnect = null;
@@ -176,7 +174,7 @@ namespace SCWProxy.RelaySocket
             //    return;
             try
             {
-
+                
                 //새로 소켓 생성
                 Socket newSocket = tcpListener.EndAcceptSocket(arg);
                 AsyncPassnetClientSocket newClient = new AsyncPassnetClientSocket(this, newSocket);
