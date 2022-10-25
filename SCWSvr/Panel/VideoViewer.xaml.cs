@@ -102,6 +102,7 @@ namespace SCWSvr.Panel
 
         private string DevIP = "127.0.0.1";
         private int DevPort = 554;
+        private string DevType = "002";
         private string DevUserID = "admin";
         private string DevUserPwd = "********";
         private string DevTitle = "";
@@ -131,7 +132,7 @@ namespace SCWSvr.Panel
 
         private object _decodeLock = new object();
         private IntPtr _dllClassPtr = IntPtr.Zero;
-        public Byte[] pDecData = new Byte[2592 * 1944 * 3]; // Decode Buffer
+        public Byte[] pDecData = new Byte[3840 * 2160 * 3]; // Decode Buffer
         #endregion
 
         public VideoViewerVM(VideoViewer viewer)
@@ -174,13 +175,13 @@ namespace SCWSvr.Panel
             this.CameraInfo = dev;
 
             // Connect Camera
-            Connect(dev.IP, 554, dev.UserID, dev.UserPwd, dev.DevName, true);
+            Connect(dev.IP, 554, dev.UserID, dev.UserPwd, dev.DevName, dev.Maker, true);
 
             // Load Area Info
             ReloadAreaInfo();
         }
-        
-        public void Connect(String ip, int port, String id, String pwd, String Title, bool IsMain = false)
+
+        public void Connect(String ip, int port, String id, String pwd, String Title, string companycd, bool IsMain = false)
         {
             Disconnect();
 
@@ -192,12 +193,10 @@ namespace SCWSvr.Panel
             DevPort = port;
             DevUserID = id;
             DevUserPwd = pwd;
+            DevType = companycd;
             DevTitle = Title;
             string rtspUrl = "";
-            if (IsMain)
-                rtspUrl = $"rtsp://{ip}:{port}/video1";
-            else
-                rtspUrl = $"rtsp://{ip}:{port}/video1s";
+            rtspUrl = GlobalVariable.GetRtspUrl(ip, port, companycd, IsMain);
 
             if (!String.IsNullOrEmpty(rtspUrl))
             {
@@ -544,7 +543,7 @@ namespace SCWSvr.Panel
 
             Thread.Sleep(1000);
 
-            Connect(DevIP, DevPort, DevUserID, DevUserPwd, DevTitle);
+            Connect(DevIP, DevPort, DevUserID, DevUserPwd, DevTitle, DevType);
         }
 
         public void OnDisconnect()
