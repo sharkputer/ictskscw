@@ -1,4 +1,6 @@
 ﻿using IctSkCommon;
+using IctSkCommon.Tcp;
+using IctSKSCWProxyStresstest.B1;
 using IctSKSCWProxyStresstest.Passnet;
 using System;
 using System.Collections.Generic;
@@ -7,6 +9,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace IctSKSCWProxyStresstest.Model
@@ -78,22 +81,49 @@ namespace IctSKSCWProxyStresstest.Model
 
         public void StartTest()
         {
+            bool loopend = false;
+
             foreach (DeviceInfo dev in DeviceList)
             {
                 switch(dev.DevType)
                 {
                     case "008":
                         {
-                            RunPassnet();
+                            RunPassnet(dev);
+                            loopend = true;
                             break;
                         }
                     case "028":
                         {
-                            RunB1();
+                            RunB1(dev);
+                            loopend = true;
                             break;
                         }
                 }
+
+                if (loopend)
+                    break;
             }
+        }
+
+        public void SignalChange(SignalColor color, string msgtitle, int waitsec, int totalsec)
+        {
+            SigColor = color;
+            OperMsg = $"{msgtitle} ( {waitsec} / {totalsec} )초 남음";
+        }
+
+        void SignalDelay(TimeSpan time, SignalColor color, string msgtitle)
+        {
+            DateTime EndTime = DateTime.Now.Add(time);
+            while (DateTime.Compare(DateTime.Now, EndTime) <= 0)
+            {
+                TimeSpan remainingtime = time - (EndTime - DateTime.Now);
+                SignalChange(color, msgtitle, (int)remainingtime.TotalSeconds, (int)time.TotalSeconds);
+
+                Thread.Sleep(TimeSpan.FromMilliseconds(500));
+
+            }
+
         }
 
         #region [ Common Passnet & B1 ]
@@ -164,18 +194,22 @@ namespace IctSKSCWProxyStresstest.Model
             }
         }
 
-        public void PassnetRedSign(int waitsec)
+        public  void PassnetRedSign(int waitsec)
         {
 
             PassnetSign(PassnetMsg.RedSign(P_Dev.IP), waitsec);
+
+            SignalDelay(TimeSpan.FromSeconds(waitsec), SignalColor.Signal_Red, "(패스넷 신호)");
         }
 
-        public void PassnetGreenSign(int waitsec)
+        public  void PassnetGreenSign(int waitsec)
         {
             PassnetSign(PassnetMsg.GreenSign(P_Dev.IP), waitsec);
+
+            SignalDelay(TimeSpan.FromSeconds(waitsec), SignalColor.Signal_Green, "(패스넷 신호)");
         }
 
-        async void PassnetSign(string msg, int waitsec)
+        void PassnetSign(string msg, int waitsec)
         {
             Socket sock = null;
             try
@@ -206,29 +240,55 @@ namespace IctSKSCWProxyStresstest.Model
                     sock.Close();
                     sock.Dispose();
                 }
-
-                await Task.Delay(TimeSpan.FromSeconds(waitsec));
             }
         }
+
+        
 
         #endregion
 
         #region [ B1 ]
 
+        public class B1_Server : AsyncServerSocket
+        {
+            public void SendAllClient(byte[] data)
+            {
+                //foreach (var client in ClientList)
+                //{
+                //    client.Send(data);
+                //}
+
+                for (int i = 0; i < ClientList.Count; i++)
+                {
+                    ClientList[i].Send(data);
+                }
+            }
+
+            public B1_Server(int port)
+            {
+                Port = port;
+            }
+        }
+
+        B1_Server B1_Svr = null;
+
         public void RunB1(DeviceInfo b1)
         {
-
+            B1_Svr = new B1_Server(b1.Port);
+            StartB1();
         }
 
         DateTime TaskB1LastStart = DateTime.Now;
 
         public void StartB1()
         {
+            B1_Svr.Start();
             Task t = Task.Run(() => DoB1());
         }
 
         public void StopB1()
         {
+            B1_Svr.Stop();
             TaskB1LastStart = DateTime.Now;
         }
 
@@ -245,7 +305,36 @@ namespace IctSKSCWProxyStresstest.Model
 
             while (DateTime.Compare(TaskB1LastStart, CurrentThreadStartTime) <= 0)
             {
+                PassnetRedSign(RedSignRandSec);
+                PassnetGreenSign(GreenSignRandSec);
+            }
+        }
 
+        public void B1RedSign(int waitsec)
+        {
+            B1Sign(B1Msg.RedSign(), waitsec);
+            SignalDelay(TimeSpan.FromSeconds(waitsec), SignalColor.Signal_Red, "(B1Image 신호)");
+        }
+
+        public void B1GreenSign(int waitsec)
+        {
+            B1Sign(B1Msg.GreenSign(), waitsec);
+            SignalDelay(TimeSpan.FromSeconds(waitsec), SignalColor.Signal_Green, "(B1Image 신호)");
+        }
+
+        async void B1Sign(byte[] msg, int waitsec)
+        {
+            try
+            {
+                B1_Svr.SendAllClient(msg);
+            }
+            catch (Exception ex)
+            {
+
+            }
+            finally
+            {
+                
             }
         }
 

@@ -96,6 +96,7 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Compile Include="B1\B1Msg.cs" />
     <Compile Include="Passnet\PassnetMsg.cs" />
     <Compile Include="ViewModel\MainWindowVM.cs" />
     <Page Include="MainWindow.xaml">
@@ -141,7 +142,9 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="App.config" />
+    <None Include="App.config">
+      <SubType>Designer</SubType>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ictskcommon\IctSkCommon\IctSkCommon.csproj">
@@ -154,8 +157,6 @@
     <Resource Include="Images\circle_green.png" />
     <Resource Include="Images\circle_red.png" />
   </ItemGroup>
-  <ItemGroup>
-    <Folder Include="B1\" />
-  </ItemGroup>
+  <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
