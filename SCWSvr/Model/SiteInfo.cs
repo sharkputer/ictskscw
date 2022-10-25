@@ -247,7 +247,7 @@ namespace SCWSvr.Model
         //==============================================================================
         // [2020-11-29, By Pointor] - 신호 변경시 호출 함수
         //==============================================================================
-        public async void DoDetect(SignalColor color)
+        public async Task DoDetect(SignalColor color)
         {
             if (SigColor == color) // 같은 신호 무시
                 return;
@@ -346,7 +346,7 @@ namespace SCWSvr.Model
             
         }
 
-        public async void UpdateSignalState(SignalColor color)
+        public async Task UpdateSignalState(SignalColor color)
         {
             string query = "";
             query = string.Format("UPDATE tb_device_info SET mod_date_time='{0}', device_disp_status='{1}', device_con_status_cd='003' WHERE site_id = '{2}' AND device_type_cd = '008'",
@@ -357,7 +357,7 @@ namespace SCWSvr.Model
             GlobalVariable.Instance().ExecuteQuery(query);
         }
 
-        public async void InsertTimeLog(DetectInfo detectinfo)
+        public async Task InsertTimeLog(DetectInfo detectinfo)
         {
             if (detectinfo.EventID <= 1)
                 return;
@@ -417,10 +417,7 @@ namespace SCWSvr.Model
 
 
             // Default
-            String strUri = $"http://{camInfo.IP}/capture/ch1.jpg";
-
-            if (camInfo.Maker == "008" || camInfo.Maker == "009")
-                strUri = $"http://{camInfo.IP}/snapshot/1/snapshot.jpg";
+            String strUri = GlobalVariable.GetSnapshotUrl(camInfo.IP, camInfo.Port, camInfo.Maker);
 
 
 
@@ -890,6 +887,28 @@ namespace SCWSvr.Model
 
             return 1;
         }
+
+        public async Task<bool> SendLedSignalData(SignalColor color)
+        {
+            DeviceInfo ledInfo = DeviceList.FirstOrDefault(l => l.DevType == "006");
+
+            if (ledInfo == null)
+                return false;
+
+            JObject SendMsg = new JObject();
+
+            SendMsg["led_mode"] = ((int)color).ToString();
+
+            String uri = $"http://{ledInfo.IP}:{ledInfo.Port}";
+
+            String strRet = await SendJsonData(uri, SendMsg.ToString(Newtonsoft.Json.Formatting.Indented));
+
+            if (strRet == "")
+                return false;
+
+            return true;
+        }
+
 
         public async Task<bool> SendLedData(DetectInfo detectInfo)
         {
