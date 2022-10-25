@@ -1,0 +1,105 @@
+﻿<telerik:RadWindow  x:Class="SCWProxy.ControlDevWin"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:local="clr-namespace:SCWProxy"
+                    mc:Ignorable="d"
+                    xmlns:common="clr-namespace:IctSkCommon;assembly=IctSkCommon"   
+                    xmlns:telerik="http://schemas.telerik.com/2008/xaml/presentation"     
+                    Header="장비 제어" Height="450" Width="600"
+                    MinHeight="450" MinWidth="600">
+    <Grid>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="40"/>
+            <RowDefinition Height="40"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+
+            <telerik:RadGridView RowIndicatorVisibility="Collapsed"
+                                 Margin="5"
+                                 ShowGroupPanel="False"
+                                 IsSynchronizedWithCurrentItem="True"
+                                 IsFilteringAllowed="False"
+                                 AutoGenerateColumns="False"
+                                 IsReadOnly="True"
+                                 SelectionMode="Extended"
+                                 ItemsSource="{Binding Sites}"
+                                 common:GridViewSelectionUtilities.SelectedItems="{Binding SelectedSites}">
+
+                <telerik:RadGridView.Columns>
+
+                    <telerik:GridViewSelectColumn/>
+
+                    <telerik:GridViewDataColumn Header="사이트"
+                                                DataMemberBinding="{Binding Site.SiteName}"
+                                                HeaderTextAlignment="Center"
+                                                TextAlignment="Left"
+                                                IsReadOnly="True"/>
+
+                    <telerik:GridViewDataColumn Header="전송 상태"
+                                                DataMemberBinding="{Binding Msg}"
+                                                HeaderTextAlignment="Center"
+                                                TextAlignment="Left"
+                                                IsReadOnly="True"/>
+
+                </telerik:RadGridView.Columns>
+                
+            </telerik:RadGridView>
+            
+        </Grid>
+
+        <Grid Grid.Row="1">
+
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Text="요청 메시지 : "
+                       Grid.Column="0"
+                       Margin="5"
+                       VerticalAlignment="Center"/>
+
+            <telerik:RadComboBox Margin="5"
+                                 Grid.Column="1"
+                                 SelectedIndex="{Binding ReqCommandIndex}">
+
+                <telerik:RadComboBoxItem Content="PassNet 장비 시간 설정"/>
+                <telerik:RadComboBoxItem Content="PassNet 장비 볼륨 읽기"/>
+                <telerik:RadComboBoxItem Content="PassNet 장비 볼륨 설정"/>
+                <telerik:RadComboBoxItem Content="PassNet 장비 리셋"/>
+
+            </telerik:RadComboBox>
+
+            <telerik:RadButton Content="전송"
+                               Grid.Column="2"
+                               Margin="5"
+                               Width="50"
+                               Command="{Binding SendCmd}"/>
+
+        </Grid>
+
+        <Grid Grid.Row="2">
+
+            <telerik:RadButton Content="전체 상태 초기화"
+                               HorizontalAlignment="Left"
+                               Margin="5"
+                               Width="100"
+                               Command="{Binding StateClearAllCmd}"/>
+            
+            <telerik:RadButton Content="닫기"
+                               HorizontalAlignment="Right"
+                               Margin="5"
+                               Width="70"
+                               Command="{Binding CloseCmd}"/>
+
+        </Grid>
+
+        
+    </Grid>
+</telerik:RadWindow>

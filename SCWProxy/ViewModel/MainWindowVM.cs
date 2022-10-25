@@ -119,6 +119,20 @@ namespace SCWProxy.ViewModel
             settingWin.ShowDialog();
         }
 
+        RelayCommand<MainWindow> _ControlDevCmd = null;
+        public RelayCommand<MainWindow> ControlDevCmd
+        {
+            get { return _ControlDevCmd ?? (_ControlDevCmd = new RelayCommand<MainWindow>(OnControlDev)); }
+        }
+
+        void OnControlDev(MainWindow mainWin)
+        {
+            ControlDevWin win = new ControlDevWin();
+            win.Owner = mainWin;
+            win.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            win.ShowDialog();
+        }
+
         string _TitleName;
         public string TitleName
         {

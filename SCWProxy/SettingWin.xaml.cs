@@ -12,7 +12,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Telerik.Windows.Controls;
-using log4net;
 using System.Collections.ObjectModel;
 using SCWProxy.Model;
 using IctSkCommon;
@@ -21,7 +20,6 @@ namespace SCWProxy
 {
     public class SettingWinModel : Notifier
     {
-        private readonly ILog log = LogManager.GetLogger(typeof(SettingWinModel));
 
         public SettingWinModel()
         {

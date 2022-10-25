@@ -13,7 +13,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Telerik.Windows.Controls;
-using log4net;
 using SCWProxy.Model;
 using IctSkCommon;
 using MySql.Data.MySqlClient;
@@ -23,8 +22,6 @@ namespace SCWProxy
 {
     public class LoginWinModel : Notifier
     {
-  
-        private static readonly ILog log = LogManager.GetLogger(typeof(LoginWinModel));
 
         private String _UserID;
         public String UserID
@@ -54,7 +51,7 @@ namespace SCWProxy
 
         public AuthInfo IsLogin(String userID, String userPwd)
         {
-            string strQuery = $"SELECT * FROM tb_user_info WHERE user_id='{userID}' AND user_pwd='{userPwd}'";
+            string strQuery = $"SELECT * FROM tb_user_info WHERE user_id='{userID}' AND user_pwd='{Security.Encryption.SHA256Hash(userPwd).ToUpper()}'";
 
             String strCon = GlobalVariable.Instance.DBInfo.GetConnectString();
 

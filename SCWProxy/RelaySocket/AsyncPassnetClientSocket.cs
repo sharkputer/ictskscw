@@ -1,5 +1,4 @@
 ﻿using IctSkCommon.Utils;
-using log4net;
 using Newtonsoft.Json.Linq;
 using SCWProxy.Model;
 using System;
@@ -30,7 +29,6 @@ namespace SCWProxy.RelaySocket
 
     public class AsyncPassnetClientSocket
     {
-        private readonly ILog log = LogManager.GetLogger(typeof(AsyncPassnetClientSocket));
 
         #region [ Delegate ]
         public event DelReceiveData OnReceiveData = null;
@@ -95,13 +93,13 @@ namespace SCWProxy.RelaySocket
             {
                 LogFile.WriteLog($"[{IP}] => " + mRecvData);
 
-                ProcData(mRecvData);
+                Task t = ProcData(mRecvData);
 
                 mRecvData = "";
             }
         }
 
-        private void ProcData(String strData)
+        private async Task ProcData(String strData)
         {
             strData = strData.Replace(" ", "");
 
@@ -124,20 +122,39 @@ namespace SCWProxy.RelaySocket
             {
                 String command = items[3];
 
-                if(command == "rpcs")
+                if (command == "rpcs")
                 {
                     ProcChangeSignalAsync(items);
-                    SendResponse("akcs");
+                    if (SendResponse("akcs", items))
+                        SendControl(items);
                 }
                 else if (command == "rppn")
                 {
                     ProcPeopleCount(items);
-                    SendResponse("akpn");
+                    if (SendResponse("akpn", items))
+                        SendControl(items);
                 }
-                else if(command == "rpuc")
+                else if (command == "rpuc")
                 {
                     ProcUnauthorizedCrossing(items);
-                    SendResponse("akuc");
+                    if (SendResponse("akuc", items))
+                        SendControl(items);
+                }
+                else if (command == "rsts")
+                {
+                    ResSetTime(strData);
+                }
+                else if (command == "rsvo")
+                {
+                    ResReadVolume(strData);
+                }
+                else if (command == "rssv")
+                {
+                    ResWriteVolume(strData);
+                }
+                else if (command == "rqrt")
+                {
+                    ResReset(strData);
                 }
             }
         }
@@ -157,8 +174,17 @@ namespace SCWProxy.RelaySocket
             }
         }
 
-        private void SendResponse(String strCommand)
+        private bool SendResponse(String strCommand, String[] items)
         {
+            String devip = items[2];
+            String[] devips = devip.Split(new char[] { '.' });
+
+            devip = String.Format("{0}.{1}.{2}.{3}",
+                Convert.ToInt32(devips[0]),
+                Convert.ToInt32(devips[1]),
+                Convert.ToInt32(devips[2]),
+                Convert.ToInt32(devips[3]));
+
             string IP = IctSkCommon.Utils.IctSkUtils.GetMyIP();
 
             String[] ips = IP.Split(new Char[] { '.' });
@@ -172,7 +198,10 @@ namespace SCWProxy.RelaySocket
             strDate += DateTime.Now.ToString("MM");
             strDate += DateTime.Now.ToString("yy");
 
-            String strTmpPakcet = $",akrd,ip,{IP},{strCommand},ts,{strDate}00,sr,00,";
+            ControlDevState CurrentState = GlobalVariable.Instance.GetSiteByDevIP(devip)?[0].CurrentControlDevState;
+            bool DoControl = (CurrentState == null || (CurrentState.CurrentMode == ControlDevMode.None)) ? false : true;
+
+            String strTmpPakcet = $",akrd,ip,{IP},{strCommand},ts,{strDate}00,sr,{(DoControl == false ? "00" : "01")},";
 
             int checkSum = 0;
             foreach(char c in strTmpPakcet)
@@ -194,15 +223,261 @@ namespace SCWProxy.RelaySocket
             {
                 LogFile.WriteLog($"Response Failed : {strPacket}, - {nSendLen}");
             }
+
+            return DoControl;
+        }
+
+        private void SendControl(String[] items)
+        {
+            String devip = items[2];
+            String[] devips = devip.Split(new char[] { '.' });
+
+            devip = String.Format("{0}.{1}.{2}.{3}",
+                Convert.ToInt32(devips[0]),
+                Convert.ToInt32(devips[1]),
+                Convert.ToInt32(devips[2]),
+                Convert.ToInt32(devips[3]));
+
+            List<ControlDevState> CurrentControlDevStates = new List<ControlDevState>();
+            GlobalVariable.Instance.GetSiteByDevIP(devip)?.ForEach(x => CurrentControlDevStates.Add(x.CurrentControlDevState));
+
+            if (CurrentControlDevStates == null)
+                return;
+
+            CurrentControlDevStates.ForEach(x =>
+            {
+                switch (x.CurrentMode)
+                {
+                    case ControlDevMode.SetTime:
+                        {
+                            SendControl_SetTime(x);
+                            break;
+                        }
+                    case ControlDevMode.ReadVolume:
+                        {
+                            SendControl_ReadVolume(x);
+                            break;
+                        }
+                    case ControlDevMode.WriteVolume:
+                        {
+                            SendControl_WriteVolume(x);
+                            break;
+                        }
+                    case ControlDevMode.Reset:
+                        {
+                            SendControl_Reset(x);
+                            break;
+                        }
+                }
+            });
+        }
+
+        /// <summary>
+        /// 현재 시간 설정 요청 (Server -> Client)
+        /// </summary>
+        /// <param name="control"></param>
+        private void SendControl_SetTime(ControlDevState control)
+        {
+            string IP = IctSkCommon.Utils.IctSkUtils.GetMyIP();
+
+            String[] ips = IP.Split(new Char[] { '.' });
+
+            IP = String.Format("{0:D3}.{1:D3}.{2:D3}.{3:D3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+
+            String strDate = DateTime.Now.ToString("ss");
+            strDate += DateTime.Now.ToString("mm");
+            strDate += DateTime.Now.ToString("HH");
+            strDate += ((int)DateTime.Now.DayOfWeek).ToString("D2");
+            strDate += DateTime.Now.ToString("dd");
+            strDate += DateTime.Now.ToString("MM");
+            strDate += DateTime.Now.ToString("yy");
+
+            // String strTmpPakcet = $",akrd,ip,{IP},{strCommand},ts,{strDate}00,sr,{(DoControl ? "00" : "01")},";
+            String strTmpPacket = $",ip,{IP},rqst,ts,{strDate}20,";
+
+            int checkSum = 0;
+            foreach (char c in strTmpPacket)
+            {
+                checkSum += Convert.ToInt32(c);
+            }
+
+            String strCheckSum = String.Format("{0:X4}", checkSum);
+
+            String strPacket = "start" + strTmpPacket + strCheckSum + ",end\r\n";
+            int nSendLen = 0;
+            nSendLen = this.SendData(strPacket, strPacket.Length);
+
+            if (nSendLen > 0)
+            {
+                control.Msg = "시간동기화 시도 중..";
+                LogFile.WriteLog($"SendControl_SetTime Success : {strPacket}, - {nSendLen}");
+            }
+            else
+            {
+                control.Msg = "시간동기화 실패";
+                LogFile.WriteLog($"SendControl_SetTime Failed : {strPacket}, - {nSendLen}");
+                control.CurrentMode = ControlDevMode.None;
+                control.WaitContinue = false;
+
+            }
+
+        }
+
+        /// <summary>
+        /// 볼륨 Read 요청 (Server -> Client)
+        /// </summary>
+        /// <param name="control"></param>
+        private void SendControl_ReadVolume(ControlDevState control)
+        {
+            string IP = IctSkCommon.Utils.IctSkUtils.GetMyIP();
+
+            String[] ips = IP.Split(new Char[] { '.' });
+
+            IP = String.Format("{0:D3}.{1:D3}.{2:D3}.{3:D3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+
+            String strTmpPacket = $",ip,{IP},rrvo,";
+
+            int checkSum = 0;
+            foreach (char c in strTmpPacket)
+            {
+                checkSum += Convert.ToInt32(c);
+            }
+
+            String strCheckSum = String.Format("{0:X4}", checkSum);
+
+            String strPacket = "start" + strTmpPacket + strCheckSum + ",end\r\n";
+            int nSendLen = 0;
+            nSendLen = this.SendData(strPacket, strPacket.Length);
+
+            if (nSendLen > 0)
+            {
+                control.Msg = "볼륨 읽기 시도 중...";
+                LogFile.WriteLog($"SendControl_ReadVolume Success : {strPacket}, - {nSendLen}");
+            }
+            else
+            {
+                control.Msg = "볼륨 읽기 실패";
+                LogFile.WriteLog($"SendControl_ReadVolume Failed : {strPacket}, - {nSendLen}");
+                control.CurrentMode = ControlDevMode.None;
+                control.WaitContinue = false;
+
+            }
+        }
+
+        /// <summary>
+        /// 볼륨 Set 요청 (Server -> Client)
+        /// </summary>
+        /// <param name="control"></param>
+        private void SendControl_WriteVolume(ControlDevState control)
+        {
+            string IP = IctSkCommon.Utils.IctSkUtils.GetMyIP();
+
+            String[] ips = IP.Split(new Char[] { '.' });
+
+            IP = String.Format("{0:D3}.{1:D3}.{2:D3}.{3:D3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+            bool isminus = control.WriteVolumeValue == -1 ? true : false;
+
+            string volume = "";
+            if (isminus)
+                volume = "000";
+            else
+                volume = string.Format("{0:D3}", control.WriteVolumeValue);
+            
+
+            String strTmpPacket = $",ip,{IP},rwsv,sv,{(isminus ? 0 : 1)}{volume},";
+
+            int checkSum = 0;
+            foreach (char c in strTmpPacket)
+            {
+                checkSum += Convert.ToInt32(c);
+            }
+
+            String strCheckSum = String.Format("{0:X4}", checkSum);
+
+            String strPacket = "start" + strTmpPacket + strCheckSum + ",end\r\n";
+            int nSendLen = 0;
+            nSendLen = this.SendData(strPacket, strPacket.Length);
+
+            if (nSendLen > 0)
+            {
+                control.Msg = "볼륨 설정 시도 중...";
+                LogFile.WriteLog($"SendControl_WriteVolume Success : {strPacket}, - {nSendLen}");
+            }
+            else
+            {
+                control.Msg = "볼륨 설정 실패";
+                LogFile.WriteLog($"SendControl_WriteVolume Failed : {strPacket}, - {nSendLen}");
+                control.CurrentMode = ControlDevMode.None;
+                control.WaitContinue = false;
+
+            }
+        }
+
+        /// <summary>
+        /// 시스템 리셋 요청 (Server -> Client)
+        /// </summary>
+        /// <param name="control"></param>
+        private void SendControl_Reset(ControlDevState control)
+        {
+            string IP = IctSkCommon.Utils.IctSkUtils.GetMyIP();
+
+            String[] ips = IP.Split(new Char[] { '.' });
+
+            IP = String.Format("{0:D3}.{1:D3}.{2:D3}.{3:D3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+
+            String strTmpPacket = $",ip,{IP},rqrt,";
+
+            int checkSum = 0;
+            foreach (char c in strTmpPacket)
+            {
+                checkSum += Convert.ToInt32(c);
+            }
+
+            String strCheckSum = String.Format("{0:X4}", checkSum);
+
+            String strPacket = "start" + strTmpPacket + strCheckSum + ",end\r\n";
+            int nSendLen = 0;
+            nSendLen = this.SendData(strPacket, strPacket.Length);
+
+            if (nSendLen > 0)
+            {
+                control.Msg = "시스템 리셋 시도 중...";
+                LogFile.WriteLog($"SendControl_Reset Success : {strPacket}, - {nSendLen}");
+            }
+            else
+            {
+                control.Msg = "시스템 리셋 실패";
+                LogFile.WriteLog($"SendControl_Reset Failed : {strPacket}, - {nSendLen}");
+                control.CurrentMode = ControlDevMode.None;
+                control.WaitContinue = false;
+
+            }
         }
 
         
-        public async Task ProcChangeSignalAsync(String[] items)
+        public void ProcChangeSignalAsync(String[] items)
         {
             String ip = items[2];
             String [] ips = ip.Split(new char[] { '.' });
 
-            ip = String.Format("{0:D2}.{1:D2}.{2:D2}.{3:D2}",
+
+            ip = String.Format("{0}.{1}.{2}.{3}",
                 Convert.ToInt32(ips[0]),
                 Convert.ToInt32(ips[1]),
                 Convert.ToInt32(ips[2]),
@@ -220,14 +495,17 @@ namespace SCWProxy.RelaySocket
                 return;
             }
 
-            foreach (SiteInfo s in GlobalVariable.Instance.Sites)
-            {
-                // 사이트 찾기
-                if (s.FindDevByIP(ip) != null)
-                {
-                    s.SignalChange(color);
-                }
-            }
+            //foreach (SiteInfo s in GlobalVariable.Instance.Sites)
+            //{
+            //    // 사이트 찾기
+            //    if (s.FindDevByIP(ip) != null)
+            //    {
+            //        s.SignalChange(color);
+            //    }
+            //}
+
+            GlobalVariable.Instance.GetSiteByDevIP(ip)?.ForEach(x => x.SignalChange(color));
+
         }
 
 
@@ -241,20 +519,141 @@ namespace SCWProxy.RelaySocket
             String ip = items[2];
             String[] ips = ip.Split(new char[] { '.' });
 
-            ip = String.Format("{0:D2}.{1:D2}.{2:D2}.{3:D2}",
+            ip = String.Format("{0}.{1}.{2}.{3}",
                 Convert.ToInt32(ips[0]),
                 Convert.ToInt32(ips[1]),
                 Convert.ToInt32(ips[2]),
                 Convert.ToInt32(ips[3]));
 
-            foreach (SiteInfo s in GlobalVariable.Instance.Sites)
+            //foreach (SiteInfo s in GlobalVariable.Instance.Sites)
+            //{
+            //    // 사이트 찾기
+            //    if (s.FindDevByIP(ip) != null)
+            //    {
+            //        s.UnauthorizedCrossing(ip);
+            //    }
+            //}
+
+            GlobalVariable.Instance.GetSiteByDevIP(ip)?.ForEach(x => x.UnauthorizedCrossing(ip));
+
+        }
+
+        void ResSetTime(String strData)
+        {
+            String[] items = strData.Split(new Char[] { ',' });
+
+            String ip = items[2];
+            String[] ips = ip.Split(new char[] { '.' });
+
+            ip = String.Format("{0}.{1}.{2}.{3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+
+            List<ControlDevState> CurrentControlDevStates = new List<ControlDevState>();
+            GlobalVariable.Instance.GetSiteByDevIP(ip)?.ForEach(x => CurrentControlDevStates.Add(x.CurrentControlDevState));
+
+            LogFile.WriteLog($"ResSetTime : {strData}");
+            if (CurrentControlDevStates == null)
+                return;
+
+            CurrentControlDevStates.ForEach(x => 
             {
-                // 사이트 찾기
-                if (s.FindDevByIP(ip) != null)
-                {
-                    s.UnauthorizedCrossing(ip);
-                }
-            }
+                x.Msg = "시간동기화 성공";
+                x.CurrentMode = ControlDevMode.None;
+                x.WaitContinue = false;
+            });
+        }
+
+        void ResReadVolume(string strData)
+        {
+            String[] items = strData.Split(new Char[] { ',' });
+
+            String ip = items[2];
+            String[] ips = ip.Split(new char[] { '.' });
+
+            ip = String.Format("{0}.{1}.{2}.{3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+
+            int volume = items[5].ToInt();
+
+
+
+            List<ControlDevState> CurrentControlDevStates = new List<ControlDevState>();
+            GlobalVariable.Instance.GetSiteByDevIP(ip)?.ForEach(x => CurrentControlDevStates.Add(x.CurrentControlDevState));
+
+
+
+            LogFile.WriteLog($"ResReadVolume : {strData}, volume : {volume}");
+            if (CurrentControlDevStates == null)
+                return;
+
+            CurrentControlDevStates.ForEach(x =>
+            {
+                x.Msg = $"볼륨 읽기 성공 : {volume}";
+                x.CurrentMode = ControlDevMode.None;
+                x.WaitContinue = false;
+            });
+        }
+
+        void ResWriteVolume(string strData)
+        {
+            String[] items = strData.Split(new Char[] { ',' });
+
+            String ip = items[2];
+            String[] ips = ip.Split(new char[] { '.' });
+
+            ip = String.Format("{0}.{1}.{2}.{3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+
+            List<ControlDevState> CurrentControlDevStates = new List<ControlDevState>();
+            GlobalVariable.Instance.GetSiteByDevIP(ip)?.ForEach(x => CurrentControlDevStates.Add(x.CurrentControlDevState));
+
+            LogFile.WriteLog($"ResWriteVolume : {strData}");
+            if (CurrentControlDevStates == null)
+                return;
+
+            CurrentControlDevStates.ForEach(x =>
+            {
+                x.Msg = "볼륨 설정 성공";
+                x.CurrentMode = ControlDevMode.None;
+                x.WaitContinue = false;
+            });
+        }
+
+        void ResReset(string strData)
+        {
+            String[] items = strData.Split(new Char[] { ',' });
+
+            String ip = items[2];
+            String[] ips = ip.Split(new char[] { '.' });
+
+            ip = String.Format("{0}.{1}.{2}.{3}",
+                Convert.ToInt32(ips[0]),
+                Convert.ToInt32(ips[1]),
+                Convert.ToInt32(ips[2]),
+                Convert.ToInt32(ips[3]));
+
+            List<ControlDevState> CurrentControlDevStates = new List<ControlDevState>();
+            GlobalVariable.Instance.GetSiteByDevIP(ip)?.ForEach(x => CurrentControlDevStates.Add(x.CurrentControlDevState));
+
+            LogFile.WriteLog($"ResReset : {strData}");
+            if (CurrentControlDevStates == null)
+                return;
+
+            CurrentControlDevStates.ForEach(x =>
+            {
+                x.Msg = "시스템 리셋 성공";
+                x.CurrentMode = ControlDevMode.None;
+                x.WaitContinue = false;
+            });
         }
 
         /// <summary>

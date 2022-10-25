@@ -49,10 +49,25 @@
             <Grid VerticalAlignment="Center">
                 <TextBlock Text="{Binding ElementName=MainWin, Path=DataContext.TitleName}" FontSize="16" FontWeight="Heavy" VerticalAlignment="Center"/>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding ElementName=MainWin, Path=DataContext.IsDefaultMode}">
 
-                    <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsDefaultMode}">
-                        <telerik:RadButton Margin="5, 2" BorderThickness="0" 
+                    <telerik:RadButton Margin="5, 2" BorderThickness="0" 
+                                       ToolTip="장비제어하기"
+                                       Command="{Binding ElementName=MainWin, Path=DataContext.ControlDevCmd}"
+                                       CommandParameter="{Binding ElementName=MainWin}"
+                                       Visibility="{Binding ElementName=MainWin, Path=DataContext.IsShowUserInfo}">
+                        <iconPacks:PackIconRemixIcon Kind="RemoteControl2Line" Width="15" Height="15"/>
+                    </telerik:RadButton>
+
+                    <telerik:RadButton Margin="5, 2" BorderThickness="0" 
+                                       ToolTip="환경설정하기"
+                                       Command="{Binding ElementName=MainWin, Path=DataContext.SettingCommand}"
+                                       CommandParameter="{Binding ElementName=MainWin}"
+                                       Visibility="{Binding ElementName=MainWin, Path=DataContext.IsShowUserInfo}">
+                        <iconPacks:PackIconRemixIcon Kind="Settings5Fill" Width="15" Height="15"/>
+                    </telerik:RadButton>
+
+                    <telerik:RadButton Margin="5, 2" BorderThickness="0" 
                                        ToolTip="로그인 하기"
                                        Command="{Binding ElementName=MainWin, Path=DataContext.LoginCommand}" 
                                        CommandParameter="{Binding ElementName=MainWin}"
@@ -69,17 +84,16 @@
                         </telerik:RadButton>
 
                         <TextBlock VerticalAlignment="Center"
+                                   Margin="5, 2"
                                Text="{Binding ElementName=MainWin, Path=DataContext.UserInfo.UserID}" 
                                Visibility="{Binding ElementName=MainWin, Path=DataContext.IsShowUserInfo}"/>
 
-                        <telerik:RadButton Margin="5, 2" BorderThickness="0" 
-                                       ToolTip="환경설정하기"
-                                       Command="{Binding ElementName=MainWin, Path=DataContext.SettingCommand}"
-                                       CommandParameter="{Binding ElementName=MainWin}"
-                                       Visibility="{Binding ElementName=MainWin, Path=DataContext.IsShowUserInfo}">
-                            <iconPacks:PackIconRemixIcon Kind="Settings5Fill" Width="15" Height="15"/>
-                        </telerik:RadButton>
-                    </Grid>
+                        
+                    
+
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}">
 
                     <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}">
                         <telerik:RadButton Margin="5, 2" BorderThickness="0" 

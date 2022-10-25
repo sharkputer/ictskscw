@@ -1,5 +1,4 @@
 ﻿using IctSkCommon.Utils;
-using log4net;
 using MySql.Data.MySqlClient;
 using Newtonsoft.Json.Linq;
 using System;
@@ -12,7 +11,6 @@ namespace SCWProxy.Model
 {
     public class DeviceInfo
     {
-        private readonly ILog log = LogManager.GetLogger(typeof(DeviceInfo));
 
 
         public int DBIdx { set; get; }
