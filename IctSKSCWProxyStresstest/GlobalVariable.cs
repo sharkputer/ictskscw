@@ -163,6 +163,7 @@ namespace IctSKSCWProxyStresstest
 
                             LoadSCWDeviceInfo(site);
 
+                            site.StartTest();
 
                             Sites.Add(site);
                         }
