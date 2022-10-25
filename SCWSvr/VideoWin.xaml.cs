@@ -39,9 +39,9 @@ namespace SCWSvr
             if (devInfo == null)
                 return;
 
-            Viewer.VideoModel.Connect(devInfo.IP, 554, 
-                devInfo.UserID, devInfo.UserPwd, 
-                $"{devInfo.DevName}", true);
+            Viewer.VideoModel.Connect(devInfo.IP, 554,
+                devInfo.UserID, devInfo.UserPwd,
+                $"{devInfo.DevName}", devInfo.Maker, true);
         }
     }
 }
