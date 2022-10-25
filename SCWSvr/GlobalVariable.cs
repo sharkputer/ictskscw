@@ -290,7 +290,7 @@ namespace SCWSvr
             StartCheckTempResultData();
         }
 
-        async void CheckTempResultData()
+        async Task CheckTempResultData()
         {
             DateTime CurrentThreadStartTime = DateTime.Now;
             await Task.Delay(TimeSpan.FromSeconds(2));
@@ -389,7 +389,7 @@ namespace SCWSvr
             StartFailoverData();
         }
 
-        async void FailoverData()
+        async Task FailoverData()
         {
             DateTime CurrentThreadStartTime = DateTime.Now;
             await Task.Delay(TimeSpan.FromSeconds(2));
@@ -1019,6 +1019,68 @@ namespace SCWSvr
             }
 
             return ret;
+        }
+
+        public static string GetRtspUrl(string ip, int port, string cd, bool IsMain)
+        {
+            string url = "";
+
+            switch(cd)
+            {
+                // Truen
+                case "003":
+                    {
+                        if (IsMain)
+                        {
+                            url = $"rtsp://{ip}:{port}/video1";
+                        }
+                        else
+                        {
+                            url = $"rtsp://{ip}:{port}/video1s";
+                        }
+
+                        break;
+                    }
+                case "004":
+                    {
+                        if (IsMain)
+                        {
+                            url = $"rtsp://{ip}:{port}/profile2/media.smp";
+                        }
+                        else
+                        {
+                            url = $"rtsp://{ip}:{port}/profile3/media.smp";
+                        }
+
+                        break;
+                    }
+            }
+
+            return url;
+        }
+
+        public static string GetSnapshotUrl(string ip, int port, string cd)
+        {
+            string url = "";
+
+            switch (cd)
+            {
+                // Truen
+                case "003":
+                    {
+                        url = $"http://{ip}/capture/ch1.jpg";
+
+                        break;
+                    }
+                case "004":
+                    {
+                        url  = $"http://{ip}//stw-cgi/video.cgi?msubmenu=snapshot&action=view"; ;
+
+                        break;
+                    }
+            }
+
+            return url;
         }
         #endregion
     }
