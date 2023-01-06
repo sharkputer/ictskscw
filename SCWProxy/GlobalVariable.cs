@@ -211,6 +211,13 @@ namespace SCWProxy
             string SigIP = Setting.INI.GetValue("Sig", "IP") != "" ? Setting.INI.GetValue("Sig", "IP") : "127.0.0.1";
             int SigPort = Setting.INI.GetValue("Sig", "Port") != "" ? int.Parse(Setting.INI.GetValue("Sig", "Port")) : 4470;
 
+            string SCWIP = Setting.INI.GetValue("SCWSvr", "IP") != "" ? Setting.INI.GetValue("SCWSvr", "IP") : "127.0.0.1";
+            int SCWPort = Setting.INI.GetValue("SCWSvr", "Port") != "" ? int.Parse(Setting.INI.GetValue("SCWSvr", "Port")) : 9081;
+
+            SCWServer = new ServerInfo();
+            SCWServer.IP = SCWIP;
+            SCWServer.Port = SCWPort;
+
             ResetLocalSite(SigIP, SigPort);
 
             #region [ Server ]
@@ -233,6 +240,8 @@ namespace SCWProxy
             Sites.Clear();
 
             SiteInfo site = new SiteInfo();
+            string siteid = Setting.INI.GetValue("Site", "ID") != "" ? Setting.INI.GetValue("Site", "ID") : "S0001";
+            site.SiteID = siteid;
 
             DeviceInfo dev = new DeviceInfo();
             dev.IP = ip;
