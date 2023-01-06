@@ -278,6 +278,13 @@ namespace SCWProxy.Model
                 }
             }
 
+            if (SigColor != color)
+            {
+                // SCWSrv에 데이터 전달
+                String data = MakeSignalData(color);
+                SendSCWSrv(data);
+            }
+
             LogFile.WriteLog($"SiteID : {SiteID}, SigColor : {(color == SignalColor.Signal_Red ? "Red" : "Green")}, RemainingTime : {RemainingTime}, IsFlash : {IsFlash}, IsExtend : {IsExtend}", "Sock_OnReceive");
 
             SigColor = color;
