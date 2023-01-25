@@ -680,7 +680,8 @@ namespace SCWSvr
         {
             string SiteServerID = (AppConfiguration.GetAppConfig("SiteServerID") == null ? "40" : AppConfiguration.GetAppConfig("SiteServerID"));
 
-            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' and server_id = '{SiteServerID}' ORDER BY site_id ";
+            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' AND line_count IS NOT NULL ORDER BY site_id";
+            Console.WriteLine(strQuery);
 
             String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
 
@@ -702,13 +703,13 @@ namespace SCWSvr
                             SiteInfo site = new SiteInfo(siteID);
                             site.SiteName = reader["site_name"].ToString();
                             site.ServerId = reader["server_id"].ToString().ToInt();
-                            site.SiteDesc = reader["site_desc"].ToString();
+                            site.SiteDesc = reader["site_desc"] == null ? "" : reader["site_desc"].ToString();
 
                             site.SigugunCode = reader["sigugun_cd"].ToString();
-                            site.DongCode = reader["dong_cd"].ToString();
+                            site.DongCode = reader["dong_cd"] == null ? "" : reader["dong_cd"].ToString();
 
                             site.Title = "[" + site.SiteID + "] " + site.SiteName;
-                            site.LaneCount = reader["line_count"].ToInt();
+                            site.LaneCount = reader["line_count"] == null ? 0 : reader["line_count"].ToInt();
 
                             //if(site.SiteID == "S0001")
                             //{

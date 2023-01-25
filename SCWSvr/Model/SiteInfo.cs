@@ -565,6 +565,7 @@ namespace SCWSvr.Model
                     ServerInfo aiServer = GlobalVariable.Instance().IctSkAIModule;
                     //String uri = $"http://{aiServer.IP}:{aiServer.Port}/seokyung/AI/reqCar.api";
                     String uri = $"http://{aiServer.IP}:{aiServer.Port}/car";
+                    //String uri = $"http://127.0.0.1:{aiServer.Port}/car";
 
                     String strRet = await SendJsonData(uri, sendAI.ToString(Newtonsoft.Json.Formatting.Indented));
 
