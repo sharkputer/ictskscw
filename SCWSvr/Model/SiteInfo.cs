@@ -34,6 +34,7 @@ namespace SCWSvr.Model
         public int ServerId { set; get; }
         public String SiteDesc { set; get; }
         public String IconSource { set; get; }
+        public bool intrude { set; get; } = false;
 
         // Ext
         public String SigugunCode { set; get; }
@@ -182,15 +183,15 @@ namespace SCWSvr.Model
         {
 
             // 단속 횟수
-            DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, AppConfiguration.GetAppConfig("DetectProcNum").ToInt(), GlobalVariable.GetINIFilename());
+            DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, 5, GlobalVariable.GetINIFilename());
             LogFile.WriteLog($" [{SiteID}] DetectProcNum = {DetectProcNum}");
 
             // 단속 간격 (초 단위)
-            DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, AppConfiguration.GetAppConfig("DetectProcInterval").ToInt(), GlobalVariable.GetINIFilename());
+            DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, 5, GlobalVariable.GetINIFilename());
             LogFile.WriteLog($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
 
             // 단속 시작시 대기 시간 (ms 단위)
-            DetectInitSleep = INIFileManager.GetIniInt("DetectInitSleep", SiteID, AppConfiguration.GetAppConfig("DetectInitSleep").ToInt(), GlobalVariable.GetINIFilename());
+            DetectInitSleep = INIFileManager.GetIniInt("DetectInitSleep", SiteID, 3000, GlobalVariable.GetINIFilename());
             LogFile.WriteLog($" [{SiteID}] DetectInitSleep = {DetectInitSleep}");
         }
 
@@ -283,12 +284,23 @@ namespace SCWSvr.Model
                 }
                 else
                 {
+                    int Interval = DetectProcInterval;
+
+                    if (!this.intrude)
+                    {
+                        // 정지선을 위반한 차량이 없는 경우 2초 대기
+                        Interval = 2;
+
+                        // 초기화
+                        this.intrude = false;
+                    }
+
                     TimeSpan ts = DateTime.Now - dt1;
                     dt1 = DateTime.Now;
 
-                    if (ts.Milliseconds < (DetectProcInterval * 1000))
+                    if (ts.Milliseconds < (Interval * 1000))
                     {
-                        Thread.Sleep((DetectProcInterval * 1000) - ts.Milliseconds);
+                        Thread.Sleep((Interval * 1000) - ts.Milliseconds);
                     }
 
                     await DetectFunc(DetectCount);
@@ -564,8 +576,8 @@ namespace SCWSvr.Model
                     // AI Server Info
                     ServerInfo aiServer = GlobalVariable.Instance().IctSkAIModule;
                     //String uri = $"http://{aiServer.IP}:{aiServer.Port}/seokyung/AI/reqCar.api";
-                    //String uri = $"http://{aiServer.IP}:{aiServer.Port}/car";
-                    String uri = $"http://127.0.0.1:{aiServer.Port}/car";
+                    String uri = $"http://{aiServer.IP}:{aiServer.Port}/car";
+                    //String uri = $"http://127.0.0.1:{aiServer.Port}/car";
 
                     String strRet = await SendJsonData(uri, sendAI.ToString(Newtonsoft.Json.Formatting.Indented));
 
@@ -618,6 +630,9 @@ namespace SCWSvr.Model
                             if (maxY > dV)
                                 intrude = true;
                         }
+
+                        // 정지선 위반 여부 확인
+                        this.intrude = this.intrude || intrude;
 
                         try
                         {
