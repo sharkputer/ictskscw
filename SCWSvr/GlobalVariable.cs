@@ -984,7 +984,7 @@ namespace SCWSvr
 
         public static String GetINIFilename()
         {
-            return AppDomain.CurrentDomain.BaseDirectory + @"Setting\IctSKSCWSvr.ini";
+            return AppDomain.CurrentDomain.BaseDirectory + @"IctSKSCWSvr.ini";
         }
 
         private int nEventID = 0;
