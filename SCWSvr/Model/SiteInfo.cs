@@ -182,15 +182,15 @@ namespace SCWSvr.Model
         {
 
             // 단속 횟수
-            DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, 2, GlobalVariable.GetINIFilename());
+            DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, AppConfiguration.GetAppConfig("DetectProcNum").ToInt(), GlobalVariable.GetINIFilename());
             LogFile.WriteLog($" [{SiteID}] DetectProcNum = {DetectProcNum}");
 
             // 단속 간격 (초 단위)
-            DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, 5, GlobalVariable.GetINIFilename());
+            DetectProcInterval = INIFileManager.GetIniInt("DetectProcInterval", SiteID, AppConfiguration.GetAppConfig("DetectProcInterval").ToInt(), GlobalVariable.GetINIFilename());
             LogFile.WriteLog($" [{SiteID}] DetectProcInterval = {DetectProcInterval}");
 
             // 단속 시작시 대기 시간 (ms 단위)
-            DetectInitSleep = INIFileManager.GetIniInt("DetectInitSleep", SiteID, 7000, GlobalVariable.GetINIFilename());
+            DetectInitSleep = INIFileManager.GetIniInt("DetectInitSleep", SiteID, AppConfiguration.GetAppConfig("DetectInitSleep").ToInt(), GlobalVariable.GetINIFilename());
             LogFile.WriteLog($" [{SiteID}] DetectInitSleep = {DetectInitSleep}");
         }
 
@@ -564,7 +564,8 @@ namespace SCWSvr.Model
                     // AI Server Info
                     ServerInfo aiServer = GlobalVariable.Instance().IctSkAIModule;
                     //String uri = $"http://{aiServer.IP}:{aiServer.Port}/seokyung/AI/reqCar.api";
-                    String uri = $"http://{aiServer.IP}:{aiServer.Port}/car";
+                    //String uri = $"http://{aiServer.IP}:{aiServer.Port}/car";
+                    String uri = $"http://127.0.0.1:{aiServer.Port}/car";
 
                     String strRet = await SendJsonData(uri, sendAI.ToString(Newtonsoft.Json.Formatting.Indented));
 
