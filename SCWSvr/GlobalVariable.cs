@@ -303,7 +303,7 @@ namespace SCWSvr
 
                     DeleteResult();
                 }
-                catch(Exception ex)
+                catch (Exception ex)
                 {
                     LogFile.WriteLog($"CheckTempResultData() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
                 }
@@ -333,7 +333,7 @@ namespace SCWSvr
                             TempSiteDayDir.Delete(true);
                         }
                     }
-                    catch(Exception ex)
+                    catch (Exception ex)
                     {
                         LogFile.WriteLog($"DeleteTemp() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
                     }
@@ -400,7 +400,7 @@ namespace SCWSvr
                 {
                     CheckFailoverData();
                 }
-                catch(Exception ex)
+                catch (Exception ex)
                 {
                     LogFile.WriteLog($"FailoverData() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
                 }
@@ -413,7 +413,7 @@ namespace SCWSvr
         }
 
         void CheckFailoverData()
-        {            
+        {
             DeleteFailoverData();
 
             if (IsConnectUpload)
@@ -435,7 +435,7 @@ namespace SCWSvr
                             FailoverDataDir.Delete(true);
                     }
                 }
-            }           
+            }
         }
 
         /// <summary>
@@ -476,9 +476,9 @@ namespace SCWSvr
             return IsDelete;
         }
 
-        void SendFailoverData(DirectoryInfo di)      
+        void SendFailoverData(DirectoryInfo di)
         {
-            foreach (DirectoryInfo FailoverData in di.GetDirectories()) 
+            foreach (DirectoryInfo FailoverData in di.GetDirectories())
             {
                 try
                 {
@@ -498,7 +498,7 @@ namespace SCWSvr
 
                     FailoverData.Delete(true);
                 }
-                catch(Exception ex)
+                catch (Exception ex)
                 {
                     LogFile.WriteLog($"SendFailoverData() Error\n(Message)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}");
 
@@ -680,7 +680,8 @@ namespace SCWSvr
         {
             string SiteServerID = (AppConfiguration.GetAppConfig("SiteServerID") == null ? "40" : AppConfiguration.GetAppConfig("SiteServerID"));
 
-            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' and server_id = '{SiteServerID}' ORDER BY site_id ";
+            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' AND line_count IS NOT NULL ORDER BY site_id";
+            Console.WriteLine(strQuery);
 
             String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
 
@@ -702,13 +703,13 @@ namespace SCWSvr
                             SiteInfo site = new SiteInfo(siteID);
                             site.SiteName = reader["site_name"].ToString();
                             site.ServerId = reader["server_id"].ToString().ToInt();
-                            site.SiteDesc = reader["site_desc"].ToString();
+                            site.SiteDesc = reader["site_desc"] == null ? "" : reader["site_desc"].ToString();
 
                             site.SigugunCode = reader["sigugun_cd"].ToString();
-                            site.DongCode = reader["dong_cd"].ToString();
+                            site.DongCode = reader["dong_cd"] == null ? "" : reader["dong_cd"].ToString();
 
                             site.Title = "[" + site.SiteID + "] " + site.SiteName;
-                            site.LaneCount = reader["line_count"].ToInt();
+                            site.LaneCount = reader["line_count"] == null ? 0 : reader["line_count"].ToInt();
 
                             //if(site.SiteID == "S0001")
                             //{
@@ -812,7 +813,7 @@ namespace SCWSvr
                             dev.Site = site;
 
                             // 단속 카메라인 경우
-                            if(dev.DevType == "002" && dev.EnfTypeCD == "003")
+                            if (dev.DevType == "002" && dev.EnfTypeCD == "003")
                             {
                                 // Event Group ID 
                                 dev.LoadEventGroupID();
@@ -941,7 +942,7 @@ namespace SCWSvr
 
         public void InsertAreaInfoToDB(DeviceInfo camInfo)
         {
-            foreach(AreaInfo area in camInfo.AreaList)
+            foreach (AreaInfo area in camInfo.AreaList)
             {
                 string strQuery = $"INSERT INTO tb_enf_area_info (device_id, area_x1, area_y1, " +
                     $"area_x2, area_y2, area_x3, area_y3, area_x4, area_y4, width, height, " +
@@ -991,7 +992,7 @@ namespace SCWSvr
         public int GetEventID()
         {
             int nRet = 0;
-            lock(lockObj)
+            lock (lockObj)
             {
                 nRet = nEventID++;
             }
@@ -1025,7 +1026,7 @@ namespace SCWSvr
         {
             string url = "";
 
-            switch(cd)
+            switch (cd)
             {
                 // Truen
                 case "003":
@@ -1074,7 +1075,7 @@ namespace SCWSvr
                     }
                 case "004":
                     {
-                        url  = $"http://{ip}//stw-cgi/video.cgi?msubmenu=snapshot&action=view"; ;
+                        url = $"http://{ip}//stw-cgi/video.cgi?msubmenu=snapshot&action=view"; ;
 
                         break;
                     }
