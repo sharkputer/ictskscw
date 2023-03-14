@@ -8,6 +8,7 @@ namespace SCWSvr.Model
 {
     public class ClientInfo
     {
+        public int ID {set; get;}
         public String IP { set; get; }
         public int Port { set; get; }
     }

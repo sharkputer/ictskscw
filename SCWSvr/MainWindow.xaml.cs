@@ -294,9 +294,19 @@ namespace SCWSvr
 
         public async Task SendSignalLightInfoToAllClient(JObject obj)
         {
-            foreach (ClientInfo cli in GlobalVariable.Instance().Clients)
+            //ObservableCollection<ClientInfo> client = GlobalVariable.Instance().Clients;
+
+            //foreach (ClientInfo cli in GlobalVariable.Instance().Clients)
+            //{
+            //    String uri = $"http://{cli.IP}:{cli.Port}/signallight/setColor.req";
+
+            //    SendJsonData(uri, obj.ToString());
+            //}
+            ClientInfo client = GlobalVariable.Instance().ClientInfo;
+
+            if (client != null)
             {
-                String uri = $"http://{cli.IP}:{cli.Port}/signallight/setColor.req";
+                String uri = $"http://{client.IP}:{client.Port}/signallight/setColor.req";
 
                 SendJsonData(uri, obj.ToString());
             }

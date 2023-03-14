@@ -205,17 +205,18 @@ namespace SCWSvr
             get { return (this._Sites) ?? (this._Sites = new ObservableCollection<SiteInfo>()); }
         }
 
-        private ObservableCollection<ClientInfo> _Clients;
-        public ObservableCollection<ClientInfo> Clients
-        {
-            get { return (this._Clients) ?? (this._Clients = new ObservableCollection<ClientInfo>()); }
-        }
+        //private ObservableCollection<ClientInfo> _Clients;
+        //public ObservableCollection<ClientInfo> Clients
+        //{
+        //    get { return (this._Clients) ?? (this._Clients = new ObservableCollection<ClientInfo>()); }
+        //}
 
         public String UserID { set; get; }
         public String AuthToken { set; get; }
+        public String ClientID { set; get; }
 
         public ServerInfo IctSkAIModule { set; get; }
-        public ServerInfo ClientInfo { set; get; }
+        public ClientInfo ClientInfo { set; get; }
         public ServerInfo ImageServer { get; set; }
         public int WebServerPort { set; get; }
 
@@ -250,11 +251,14 @@ namespace SCWSvr
 
             LoadSCWSiteInfo();
 
+            LoadClientInfo();
+
             LoadAuthInfo();
 
             LoadServerInfo();
 
             LoadSystemInfo();
+
 
 
             StartCheckTempResultData();
@@ -583,6 +587,49 @@ namespace SCWSvr
             return server;
         }
 
+
+        public void LoadClientInfo()
+        {
+            ClientID = (AppConfiguration.GetAppConfig("Client") == null ? "0" : AppConfiguration.GetAppConfig("Client"));
+
+            String strQuery = $"SELECT * FROM tb_server_info WHERE server_id={ClientID} ";
+
+            String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
+
+            try
+            {
+                using (MySqlConnection conn = new MySqlConnection(strCon))
+                {
+                    conn.Open();
+
+                    if (conn.State == System.Data.ConnectionState.Open)
+                    {
+                        MySqlCommand cmd = new MySqlCommand(strQuery, conn);
+                        MySqlDataReader reader = cmd.ExecuteReader();
+
+                        while (reader.Read())
+                        {
+                            ClientInfo client = new ClientInfo();
+                            client.ID = reader["server_id"].ToInt();
+                            client.IP = reader["server_ip"].ToString();
+                            client.Port = reader["server_port"].ToInt();
+
+                            ClientInfo = client;
+                        }
+
+                        reader.Close();
+
+                        conn.Close();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWriter.WriteLog($"DB exception ==> {ex.Message}");
+                return;
+            }
+        }
+
         public void LoadServerInfo()
         {
             String IctSkAIModuleId = (AppConfiguration.GetAppConfig("AIModule") == null ? "0" : AppConfiguration.GetAppConfig("AIModule"));
@@ -615,9 +662,6 @@ namespace SCWSvr
                 File.WriteAllText(path, Sinfo.ToString());
             }
 
-            String ClientId = (AppConfiguration.GetAppConfig("Client") == null ? "0" : AppConfiguration.GetAppConfig("Client"));
-            ClientInfo = GetServerInfo(ClientId);
-
             if (ClientInfo == null)
             {
                 string path = PathInfo.DBBackup.ServerInfo.ServerInfoJson;
@@ -626,12 +670,12 @@ namespace SCWSvr
                 if (Sinfo.ContainsKey(nameof(ClientInfo)))
                 {
                     LogFile.WriteLog("Load Save Data => ClientInfo");
-                    ClientInfo = JsonConvert.DeserializeObject<ServerInfo>(Sinfo[nameof(ClientInfo)].ToString());
+                    ClientInfo = JsonConvert.DeserializeObject<ClientInfo>(Sinfo[nameof(ClientInfo)].ToString());
                 }
                 else
                 {
                     // Default ClientInfo Info
-                    ClientInfo = new ServerInfo();
+                    ClientInfo = new ClientInfo();
                     ClientInfo.IP = "127.0.0.1";
                     ClientInfo.Port = 8000;
                 }

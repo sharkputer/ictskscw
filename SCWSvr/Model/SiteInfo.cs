@@ -893,7 +893,7 @@ namespace SCWSvr.Model
 
             SendMsg["detect"] = tmpData;
 
-            ServerInfo Client = GlobalVariable.Instance().ClientInfo;
+            ClientInfo Client = GlobalVariable.Instance().ClientInfo;
             String uri = $"http://{Client.IP}:{Client.Port}/client/detect_car.evt";
 
             String strRet = await SendJsonData(uri, SendMsg.ToString(Newtonsoft.Json.Formatting.Indented));
