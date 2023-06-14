@@ -1404,8 +1404,8 @@ namespace SCWSvr.Model
             json[nameof(SiteName)] = SiteName.ToString();
             json[nameof(ServerId)] = ServerId.ToString();
             json[nameof(SiteDesc)] = SiteDesc.ToString();
-            json[nameof(SigugunCode)] = SigugunCode.ToString();
-            json[nameof(DongCode)] = DongCode.ToString();
+            json[nameof(SigugunCode)] = SigugunCode != null ? SigugunCode.ToString() : "";
+            json[nameof(DongCode)] = DongCode != null ? DongCode.ToString() : "";
             json[nameof(Title)] = Title.ToString();
             json[nameof(LaneCount)] = LaneCount.ToString();
 
