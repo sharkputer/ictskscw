@@ -191,21 +191,27 @@ namespace SCWProxy.Model
 
                 int ground_light_idx = int.Parse(ground_light);
 
+                SignalColor NowSigColor = SignalColor.Signal_Unknown;
+
                 switch (ground_light_idx)
                 {
                     case 1:
                         {
-                            SigColor = SignalColor.Signal_Red;
+                            NowSigColor = SignalColor.Signal_Red;
                             break;
                         }
                     case 2:
                         {
-                            SigColor = SignalColor.Signal_Green;
+                            NowSigColor = SignalColor.Signal_Green;
                             break;
+                        }
+                    default:
+                        {
+                            return;
                         }
                 }
 
-                SignalChange(SigColor);
+                SignalChange(NowSigColor);
             }
             catch(Exception ex)
             {
