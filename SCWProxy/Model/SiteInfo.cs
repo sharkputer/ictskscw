@@ -14,6 +14,9 @@ using IctSkCommon;
 using System.Windows.Threading;
 using IctSkCommon.Utils;
 using System.Runtime.InteropServices;
+using static IctSkCommon.LED.Dabit;
+using IctSkCommon.LED;
+using System.Threading;
 
 namespace SCWProxy.Model
 {
@@ -38,6 +41,7 @@ namespace SCWProxy.Model
             set { _SigColor = value; OnPropertyChanged("SigColor"); }
             get { return _SigColor; }
         }
+        private static bool ChangeSigColorToRed { set; get; }
 
         private String _OperMsg;
         public String OperMsg
@@ -227,10 +231,24 @@ namespace SCWProxy.Model
             OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}, Time => {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")}";
             LogFile.WriteLog(OperMsg);
 
+            DeviceInfo BackLEDInfo = DeviceList.FirstOrDefault(x => x.DevType == "032");
+
             if (SigColor == color)
                 return;
 
-            
+            // 제천 후면 전광판에 우회전 문구 전송
+            if (SigColor == SignalColor.Signal_Red && color == SignalColor.Signal_Green)
+            {
+                ChangeSigColorToRed = false;
+
+                if (BackLEDInfo != null)
+                {
+                    Task.Run(() => SendBackLED(BackLEDInfo));
+                }
+            } else if (SigColor == SignalColor.Signal_Green && color == SignalColor.Signal_Red)
+            {
+                ChangeSigColorToRed = true;
+            }
 
             SigColor = color;
 
@@ -250,6 +268,84 @@ namespace SCWProxy.Model
             DBDeviceUpdate(color);
 
 
+        }
+
+        private async Task SendBackLED(DeviceInfo BackLEDInfo)
+        {
+            try
+            {
+                string Text1 = "우회전 주의";
+                string Text2 = "보행자 통행중";
+
+                List<PropertyColor> TextColor1 = new List<PropertyColor>();
+                List<PropertyColor> TextColor2 = new List<PropertyColor>();
+                List<PropertyColor> BackGroundColor1 = new List<PropertyColor>();
+                List<PropertyColor> BackGroundColor2 = new List<PropertyColor>();
+
+                for (int i = 0; i < Text1.Length; i++)
+                {
+                    if (i == 4 || i == 5)
+                        TextColor1.Add(PropertyColor.Red);
+                    else
+                        TextColor1.Add(PropertyColor.White);
+
+                    BackGroundColor1.Add(PropertyColor.Black);
+                }
+
+                for (int i = 0; i < Text2.Length; i++)
+                {
+                    if (i == 4 || i == 5 || i == 6)
+                        TextColor2.Add(PropertyColor.Red);
+                    else
+                        TextColor2.Add(PropertyColor.White);
+
+                    BackGroundColor2.Add(PropertyColor.Black);
+                }
+
+                int cnt = 0;
+
+                while (!ChangeSigColorToRed)
+                {
+                    LEDTcpDabit result = null;
+                    Thread.Sleep(1500);
+
+                    cnt++;
+
+                    if (cnt % 2 == 1)
+                    {
+                        result = Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text1, TextColor1, BackGroundColor1, StayTime.Sec_3, Effect.Stop, EffectSpeed.Speed_5, 1);
+                    }
+                    else if (cnt % 2 == 0)
+                    {
+                        result = Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text2, TextColor2, BackGroundColor2, StayTime.Sec_3, Effect.Stop, EffectSpeed.Speed_5, 2);
+                    }
+
+                    if (result.IsSuccess)
+                    {
+                        LogFile.WriteLog($"[{SiteID}] LED 전광판 실시간 전송 완료...{cnt}");
+                    }
+                    else
+                    {
+                        LogFile.WriteLog($"[{SiteID}] LED 전광판 실시간 전송 실패");
+                    }
+                }
+
+                if (cnt % 2 == 1)
+                {
+                    Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text1, TextColor1, BackGroundColor1, StayTime.Sec_1, Effect.Stop, EffectSpeed.Speed_5, 1);
+                }
+                else if (cnt % 2 == 0)
+                {
+                    Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text2, TextColor2, BackGroundColor2, StayTime.Sec_1, Effect.Stop, EffectSpeed.Speed_5, 2);
+                }
+
+                LogFile.WriteLog($"[{SiteID}] LED 전광판 실시간 전송 종료");
+            }
+            catch (Exception ex)
+            {
+                LogFile.WriteLog(ex.Message);
+                return;
+            }
         }
 
         public async Task SendAllLED(SignalColor color)
