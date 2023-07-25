@@ -304,6 +304,7 @@ namespace SCWProxy.Model
 
                 int cnt = 0;
 
+                // 전광판 문구 교차 표출 (주기 3초)
                 while (!ChangeSigColorToRed)
                 {
                     LEDTcpDabit result = null;
@@ -327,9 +328,11 @@ namespace SCWProxy.Model
                     else
                     {
                         LogFile.WriteLog($"[{SiteID}] LED 전광판 실시간 전송 실패");
+                        return;
                     }
                 }
 
+                // 신호등 변경시, 문구 표출 (주기 1초)
                 if (cnt % 2 == 1)
                 {
                     Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text1, TextColor1, BackGroundColor1, StayTime.Sec_1, Effect.Stop, EffectSpeed.Speed_5, 1);
