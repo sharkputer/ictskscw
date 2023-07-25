@@ -227,6 +227,9 @@ namespace SCWSvr
         public double FailoverSavePercent { get; set; }
         public bool IsConnectUpload { get; set; } = false;
 
+        public bool IsSendInnodepServer { get; set; }
+        public ServerInfo InnodepServer { get; set; }
+
         //==============================================================================
         // [2020-11-29, By Pointor] - LPR Manager
         //==============================================================================
@@ -718,6 +721,13 @@ namespace SCWSvr
                 Sinfo[nameof(ImageServer)] = JObject.Parse(JsonConvert.SerializeObject(ImageServer));
                 File.WriteAllText(path, Sinfo.ToString());
             }
+
+            IsSendInnodepServer = bool.Parse(AppConfiguration.GetAppConfig("IsSendInnodepServer") == null ? "false" : AppConfiguration.GetAppConfig("IsSendInnodepServer"));
+            if (IsSendInnodepServer)
+            {
+                string InnodepServerId = (AppConfiguration.GetAppConfig("InnodepServer") == null ? "55" : AppConfiguration.GetAppConfig("InnodepServer"));
+                InnodepServer = GetServerInfo(InnodepServerId);
+            }
         }
 
         public void LoadSCWSiteInfo()
@@ -748,6 +758,9 @@ namespace SCWSvr
                             site.SiteName = reader["site_name"].ToString();
                             site.ServerId = reader["server_id"].ToString().ToInt();
                             site.SiteDesc = reader["site_desc"] == null ? "" : reader["site_desc"].ToString();
+
+                            site.Latitude = reader["LAT"] == null ? "" : reader["LAT"].ToString();
+                            site.Longitude = reader["LON"] == null ? "" : reader["LON"].ToString();
 
                             site.SigugunCode = reader["sigugun_cd"].ToString();
                             site.DongCode = reader["dong_cd"] == null ? "" : reader["dong_cd"].ToString();
@@ -1021,6 +1034,44 @@ namespace SCWSvr
         {
             string strQuery = $"DELETE FROM tb_enf_area_info WHERE device_id={camInfo.DBIdx};";
             ExecuteQuery(strQuery);
+        }
+
+        public int GetMinAreaIdFromSameDeviceId(int areaId)
+        {
+            String strQuery = $"SELECT area_id FROM tb_enf_area_info WHERE area_id = (SELECT area_id FROM tb_enf_area_info WHERE device_id = (SELECT device_id FROM tb_enf_area_info WHERE area_id = '{areaId}') ORDER BY area_id ASC LIMIT 1)";
+
+            String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
+
+            try
+            {
+                using (MySqlConnection conn = new MySqlConnection(strCon))
+                {
+                    conn.Open();
+
+                    if (conn.State == System.Data.ConnectionState.Open)
+                    {
+                        MySqlCommand cmd = new MySqlCommand(strQuery, conn);
+                        MySqlDataReader reader = cmd.ExecuteReader();
+
+                        // 결과 확인
+                        if (reader != null)
+                        {
+                            return reader.ToInt();
+                        }
+
+                        reader.Close();
+
+                        conn.Close();
+                    }
+                }
+
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                LogFile.WriteLog($"DB exception ==> {ex.Message}");
+                return 0;
+            }
         }
         #endregion
 

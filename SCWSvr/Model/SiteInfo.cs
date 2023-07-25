@@ -14,6 +14,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,6 +36,9 @@ namespace SCWSvr.Model
         public String SiteDesc { set; get; }
         public String IconSource { set; get; }
         public bool intrude { set; get; } = false;
+        
+        public String Latitude { set; get; }
+        public String Longitude { set; get; }
 
         // Ext
         public String SigugunCode { set; get; }
@@ -836,6 +840,12 @@ namespace SCWSvr.Model
 
                         // Send Led
                         Task t2 = Task.Run(() => SendLedData(detectInfo));
+
+                        // Send INNODEP Server
+                        if (GlobalVariable.Instance().IsSendInnodepServer)
+                        {
+                            Task t3 = Task.Run(() => SendInnodepServerData(detectInfo));
+                        }
                     }
 
                     if (IsUploadData)
@@ -963,6 +973,74 @@ namespace SCWSvr.Model
                 return false;
 
             return true;
+        }
+
+        public async Task<bool> SendInnodepServerData(DetectInfo detectInfo)
+        {
+            JObject SendMsg = new JObject();
+            JObject location_info = new JObject();
+            JObject orign_msg = new JObject();
+
+            SendMsg["area"] = "11470";
+            SendMsg["event_code"] = "CROSS_STOP_LANE_EVENT";
+            SendMsg["event_asset_code"] = SiteID;
+            SendMsg["event_name"] = "정지 차선 위반 이벤트";
+            SendMsg["event_place_name"] = SiteName;
+            SendMsg["evnet_contents"] = "정지 차선 위반";
+            #region [ event_location ]
+            location_info["x"] = Longitude;
+            location_info["y"] = Latitude;
+            location_info["z"] = "0";
+            #endregion
+            SendMsg["event_location"] = location_info;
+            #region [ event_time ]
+            DateTime currentTime = DateTime.UtcNow;
+            long unixTimeStamp = (long)(currentTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            #endregion
+            SendMsg["event_time"] = unixTimeStamp;
+            #region [ orign_msg ]
+            if (detectInfo.LPRResult.IsSuccess)
+            {
+                string LPRText = $"{LPRHeader}{detectInfo.LPRResult.CarNum.Substring(detectInfo.LPRResult.CarNum.Length - LPRLenghtFromEnd)}";
+                orign_msg["vhcl_no"] = Convert.ToBase64String(Encoding.Default.GetBytes(LPRText));
+            }
+            else
+            {
+                orign_msg["vhcl_no"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
+            }
+
+            int MinAreaId = GlobalVariable.Instance().GetMinAreaIdFromSameDeviceId(detectInfo.LaneID).ToInt();
+
+            if (MinAreaId != 0)
+            {
+                orign_msg["vhcl_lane"] = $"{detectInfo.LaneID - MinAreaId + 1} 차선";
+            }
+
+            Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
+            orign_msg["vhcl_image"] = Convert.ToBase64String(imgData);
+            orign_msg["vhcl_speed"] = "";
+            orign_msg["vhcl_cctv_ip"] = GetDetectCamInfo().IP;
+            #endregion
+            SendMsg["orign_msg"] = orign_msg;
+
+            ServerInfo Server = GlobalVariable.Instance().InnodepServer;
+            String uri = $"http://{Server.IP}:{Server.Port}/evt-rly/api/v1/event/cross_stop_lane";
+
+            using (HttpClient client = new HttpClient())
+            {
+                var content = new StringContent(SendMsg.ToString(), Encoding.UTF8, "application/json");
+
+                HttpResponseMessage response = await client.PostAsync(uri, content);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    return true;
+                }
+                else
+                {
+                    return false;
+                }
+            }
         }
 
         //==============================================================================
@@ -1326,8 +1404,8 @@ namespace SCWSvr.Model
             json[nameof(SiteName)] = SiteName.ToString();
             json[nameof(ServerId)] = ServerId.ToString();
             json[nameof(SiteDesc)] = SiteDesc.ToString();
-            json[nameof(SigugunCode)] = SigugunCode.ToString();
-            json[nameof(DongCode)] = DongCode.ToString();
+            json[nameof(SigugunCode)] = SigugunCode != null ? SigugunCode.ToString() : "";
+            json[nameof(DongCode)] = DongCode != null ? DongCode.ToString() : "";
             json[nameof(Title)] = Title.ToString();
             json[nameof(LaneCount)] = LaneCount.ToString();
 

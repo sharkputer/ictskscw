@@ -179,6 +179,42 @@ namespace SCWProxy.Model
             return ret;
         }
 
+        public async Task GroundLightChange(JObject json)
+        {
+
+            try
+            {
+                string ground_device_ip = json["ground_ip"].ToString();
+                string control_state = json["control_state"].ToString(); // 0 : 비정상, 1 : 정상
+                string traffic_light = json["traffic_light"].ToString(); // 0 : 꺼짐, 1 : 빨간색, 2: 초록색, 3: 초록점등, 4 : 노란색
+                string ground_light = json["ground_light"].ToString(); // 0 : 꺼짐, 1 : 빨간색, 2: 초록색, 3: 초록점등, 4 : 노란색
+
+                int ground_light_idx = int.Parse(ground_light);
+
+                switch (ground_light_idx)
+                {
+                    case 1:
+                        {
+                            SigColor = SignalColor.Signal_Red;
+                            break;
+                        }
+                    case 2:
+                        {
+                            SigColor = SignalColor.Signal_Green;
+                            break;
+                        }
+                }
+
+                SignalChange(SigColor);
+            }
+            catch(Exception ex)
+            {
+                LogFile.WriteLog($"GroundLightChange() Error -> {ex.Message},\nStackTrace\n{ex.StackTrace}", "GroundLightChange");
+            }
+
+            
+        }
+
 
         public async Task SignalChange(SignalColor color)
         {

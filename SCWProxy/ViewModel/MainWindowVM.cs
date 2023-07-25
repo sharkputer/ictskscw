@@ -292,6 +292,7 @@ namespace SCWProxy.ViewModel
             MainResizeMode = ResizeMode.CanResize;
 
             CreateServer();
+            CreateWebServer();
         }
 
         void InitExtend()
@@ -349,6 +350,39 @@ namespace SCWProxy.ViewModel
             ctx.Response.StatusCode = 200;
             ctx.Response.StatusDescription = "OK";
             await ctx.Response.Send("IctSKSCWProxy ExtendSignalServer is running !!!!");
+        }
+
+        static async Task ReqGroundLight(HttpContext ctx)
+        {
+            try
+            {
+                string ReqStr = ctx.Request.DataAsString;
+
+                JObject ReqJson = JObject.Parse(ReqStr);
+
+                LogFile.WriteLog($"ReqGroundLight\n{ReqJson.ToString()}", "Request");
+
+                string device_ip = ReqJson["ground_ip"].ToString();
+                List<SiteInfo> Sites = GlobalVariable.Instance.GetSiteByDevIP(device_ip);
+
+                foreach (SiteInfo site in Sites)
+                {
+                    site.GroundLightChange(ReqJson);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFile.WriteLog($"ReqGroundLight() Error -> {ex.Message},\nStackTrace\n{ex.StackTrace}", "WebServer");
+            }
+            finally
+            {
+                JObject Resp = new JObject();
+                Resp["result_code"] = "00";
+
+                ctx.Response.StatusCode = 200;
+                ctx.Response.StatusDescription = "OK";
+                await ctx.Response.Send(Resp.ToString());
+            }
         }
 
         static async Task ReqExtendSignal(HttpContext ctx)
@@ -421,11 +455,12 @@ namespace SCWProxy.ViewModel
         public void CreateWebServer()
         {
             //int port = AppConfiguration.GetAppConfig("ExtendWebServerPort") == null ? 9400 : int.Parse(AppConfiguration.GetAppConfig("ExtendWebServerPort"));
-            int port = GlobalVariable.Instance.WebSvrPort;
+            int port = GlobalVariable.Instance.WebSvrPort + 1;
 
             WebServer = new Server(IctSkCommon.Utils.IctSkUtils.GetMyIP(), port, false, HomeIndex);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqExtend(.*)$"), ReqExtendSignal);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqSendLED(.*)$"), ReqSendLED);
+            WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/floor_light(.*)$"), ReqGroundLight);
 
             WebServer.Start();
 
