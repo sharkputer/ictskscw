@@ -554,6 +554,31 @@ namespace SCWProxy.Model
                     }
                 }
 
+                // 서경 신규 신호 연계장치 처리 
+                pos = BytePatternSearch(RecvData, new byte[3] { 0xA0, 0x0B, 0x01}); // 0xA0 0x0B 0x01
+                if (pos != -1)
+                {
+                    if ((pos + 15) <= RecvData.Length)
+                    {
+                        byte[] RealData = new byte[15];
+                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 15);                                           
+                        
+                        if (RealData[3] == 0x01)
+                        {
+                            // 적색
+                            SignalChange(SignalColor.Signal_Red);                            
+                        }
+                        else if (RealData[3] == 0x08)
+                        {
+                            // 녹색
+                            SignalChange(SignalColor.Signal_Green);                            
+                        }
+
+                        RecvPrvData = null;
+                        return;
+                    }
+                }
+
 
                 // 한국 전기 교통 신호제어기 처리
 
