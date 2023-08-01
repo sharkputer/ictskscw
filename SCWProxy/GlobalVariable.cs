@@ -157,6 +157,7 @@ namespace SCWProxy
 
         public bool IsUseExtend { get; set; } = false;
         public bool IsUseCudo { get; set; } = false;
+        public string TargetServerIP { get; set; }
         #endregion
 
         private GlobalVariable()
@@ -263,6 +264,7 @@ namespace SCWProxy
         {
             UserID = (AppConfiguration.GetAppConfig("UserID") == null ? "SYSTEM" : AppConfiguration.GetAppConfig("UserID"));
             AuthToken = (AppConfiguration.GetAppConfig("AuthToken") == null ? "********" : AppConfiguration.GetAppConfig("AuthToken"));
+            TargetServerIP = (AppConfiguration.GetAppConfig("Target_Server_IP") == null ? "http://172.16.1.70:8080/xeus/crosswalk/getTrafficLight.json" : AppConfiguration.GetAppConfig("Target_Server_IP").ToString());
         }
 
         public ServerInfo GetServerInfo(String id)

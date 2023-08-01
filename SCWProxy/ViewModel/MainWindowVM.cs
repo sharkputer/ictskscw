@@ -1,6 +1,7 @@
 ﻿using IctSkCommon;
 using IctSkCommon.Utils;
 using MySql.Data.MySqlClient;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SCWProxy.Model;
 using SCWProxy.RelaySocket;
@@ -8,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -359,11 +361,34 @@ namespace SCWProxy.ViewModel
                 string ReqStr = ctx.Request.DataAsString;
 
                 JObject ReqJson = JObject.Parse(ReqStr);
+                string jsonData = JsonConvert.SerializeObject(ReqJson);
 
                 LogFile.WriteLog($"ReqGroundLight\n{ReqJson.ToString()}", "Request");
 
                 string device_ip = ReqJson["ground_ip"].ToString();
                 List<SiteInfo> Sites = GlobalVariable.Instance.GetSiteByDevIP(device_ip);
+
+                #region [ 지오맥스 측에 신호데이터 전달 ]
+                string uri = GlobalVariable.Instance.TargetServerIP;
+
+                using (HttpClient httpClient = new HttpClient())
+                {
+                    var httpContent = new StringContent(jsonData, Encoding.UTF8, "application/json");
+
+                    HttpResponseMessage response = await httpClient.PostAsync(uri, httpContent);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        LogFile.WriteLog($"(지오맥스) 데이터 전송 완료 (Target_Server_IP - {uri})");
+                        return;
+                    }
+                    else
+                    {
+                        LogFile.WriteLog("(지오맥스) 데이터 전송 실패");
+                        return;
+                    }
+                }
+                #endregion
 
                 foreach (SiteInfo site in Sites)
                 {
