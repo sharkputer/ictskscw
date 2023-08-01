@@ -274,7 +274,9 @@ namespace SCWProxy.Model
         {
             try
             {
-                string Text1 = "우회전 주의";
+                DateTime dt = DateTime.Now;
+
+                string Text1 = "우측 횡단보도";
                 string Text2 = "보행자 통행중";
 
                 List<PropertyColor> TextColor1 = new List<PropertyColor>();
@@ -284,7 +286,7 @@ namespace SCWProxy.Model
 
                 for (int i = 0; i < Text1.Length; i++)
                 {
-                    if (i == 4 || i == 5)
+                    if (i == 0 || i == 1)
                         TextColor1.Add(PropertyColor.Red);
                     else
                         TextColor1.Add(PropertyColor.White);
@@ -314,11 +316,11 @@ namespace SCWProxy.Model
 
                     if (cnt % 2 == 1)
                     {
-                        result = Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text1, TextColor1, BackGroundColor1, StayTime.Sec_3, Effect.Stop, EffectSpeed.Speed_5, 1);
+                        result = Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text1, TextColor1, BackGroundColor1, StayTime.Sec_3, Effect.Stop, EffectSpeed.Speed_5);
                     }
                     else if (cnt % 2 == 0)
                     {
-                        result = Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text2, TextColor2, BackGroundColor2, StayTime.Sec_3, Effect.Stop, EffectSpeed.Speed_5, 2);
+                        result = Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text2, TextColor2, BackGroundColor2, StayTime.Sec_3, Effect.Stop, EffectSpeed.Speed_5);
                     }
 
                     if (result.IsSuccess)
@@ -335,14 +337,16 @@ namespace SCWProxy.Model
                 // 신호등 변경시, 문구 표출 (주기 1초)
                 if (cnt % 2 == 1)
                 {
-                    Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text1, TextColor1, BackGroundColor1, StayTime.Sec_1, Effect.Stop, EffectSpeed.Speed_5, 1);
+                    Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text1, TextColor1, BackGroundColor1, StayTime.Sec_1, Effect.Stop, EffectSpeed.Speed_5);
                 }
                 else if (cnt % 2 == 0)
                 {
-                    Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text2, TextColor2, BackGroundColor2, StayTime.Sec_1, Effect.Stop, EffectSpeed.Speed_5, 2);
+                    Dabit.SendMessageJC(BackLEDInfo.IP, BackLEDInfo.Port, 0, Text2, TextColor2, BackGroundColor2, StayTime.Sec_1, Effect.Stop, EffectSpeed.Speed_5);
                 }
 
-                LogFile.WriteLog($"[{SiteID}] LED 전광판 실시간 전송 종료");
+                TimeSpan ts = DateTime.Now - dt;
+
+                LogFile.WriteLog($"[{SiteID}] LED 전광판 실시간 전송 종료...{ts}ms");
             }
             catch (Exception ex)
             {
