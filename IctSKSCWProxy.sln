@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SCWProxy", "SCWProxy\SCWPro
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IctSkCommon", "..\ictskcommon\IctSkCommon\IctSkCommon.csproj", "{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}"
 EndProject
+Project("{54435603-DBB4-11D2-8724-00A0C9A8B90C}") = "SetupSCWProxy", "SetupSCWProxy\SetupSCWProxy.vdproj", "{729377DE-5F27-4EE9-9DA9-483A263C83B5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -31,6 +33,10 @@ Global
 		{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}.Release|Any CPU.Build.0 = Release|Any CPU
 		{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}.Release|x86.ActiveCfg = Release|Any CPU
 		{5590FF79-4B5B-4805-BD3C-5FA1CF784EFB}.Release|x86.Build.0 = Release|Any CPU
+		{729377DE-5F27-4EE9-9DA9-483A263C83B5}.Debug|Any CPU.ActiveCfg = Debug
+		{729377DE-5F27-4EE9-9DA9-483A263C83B5}.Debug|x86.ActiveCfg = Debug
+		{729377DE-5F27-4EE9-9DA9-483A263C83B5}.Release|Any CPU.ActiveCfg = Release
+		{729377DE-5F27-4EE9-9DA9-483A263C83B5}.Release|x86.ActiveCfg = Release
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

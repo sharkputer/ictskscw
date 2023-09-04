@@ -489,6 +489,7 @@ namespace SCWProxy.Model
                 }
                 else if (dev.DevType == "030")
                 {
+                    IsExtendDevice = true;
                     InitSerialPort();
                     OpenSerialPort();
                 }
@@ -605,7 +606,7 @@ namespace SCWProxy.Model
                                     str += string.Format("{0:x2} ", RealData[i]);
                                 }
 
-                                Console.WriteLine(str);
+                                Console.WriteLine($"Send : {str}");
 
                                 
                             }
@@ -688,7 +689,7 @@ namespace SCWProxy.Model
                                 str += string.Format("{0:x2} ", Send_Data[i]);
                             }
 
-                            Console.WriteLine(str);
+                            Console.WriteLine($"Recv : {str}");
                         }
                     }
                     catch(Exception ex)
