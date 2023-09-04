@@ -15,6 +15,7 @@
                 <ResourceDictionary Source="pack://application:,,,/SCWProxy;component/Styles/ListBoxStyle.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style TargetType="local:MainWindow" BasedOn="{StaticResource RadWindowStyle}" />
+            <Style TargetType="local:LocalDebugTestWin" BasedOn="{StaticResource RadWindowStyle}" />
             <Style TargetType="local:ControlDevWin" BasedOn="{StaticResource RadWindowStyle}" />
             <Style TargetType="local:GetVolumeValueWin" BasedOn="{StaticResource RadWindowStyle}"/>
         </ResourceDictionary>

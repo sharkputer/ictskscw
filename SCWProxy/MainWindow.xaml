@@ -97,6 +97,15 @@
 
                     <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}">
                         <telerik:RadButton Margin="5, 2" BorderThickness="0" 
+                                       ToolTip="연계 장비 테스트"
+                                       Command="{Binding ElementName=MainWin, Path=DataContext.DevTestCommand}"
+                                       >
+                            <iconPacks:PackIconRemixIcon Kind="CodeBoxLine"  Width="15" Height="15"/>
+                        </telerik:RadButton>
+                    </Grid>
+                    
+                    <Grid Visibility="{Binding ElementName=MainWin, Path=DataContext.IsExtendMode}">
+                        <telerik:RadButton Margin="5, 2" BorderThickness="0" 
                                        ToolTip="환경설정하기"
                                        Command="{Binding ElementName=MainWin, Path=DataContext.LocalSettingCommand}"
                                        CommandParameter="{Binding ElementName=MainWin}"

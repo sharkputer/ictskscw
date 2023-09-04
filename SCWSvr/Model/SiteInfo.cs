@@ -285,6 +285,8 @@ namespace SCWSvr.Model
                 {
                     dt1 = DateTime.Now;
                     await DetectFunc(DetectCount);
+
+                    SendLedIsIntrudeCar();
                 }
                 else
                 {
@@ -935,6 +937,29 @@ namespace SCWSvr.Model
             return true;
         }
 
+        public async Task SendLedIsIntrudeCar()
+        {
+            DeviceInfo ledInfo = DeviceList.FirstOrDefault(l => l.DevType == "006");
+
+            if (ledInfo == null)
+                return;
+
+            if (!DetectDic.Any(item => item.Value.IsIntrudeCar == true))
+                return;
+
+            JObject SendMsg = new JObject();
+
+            SendMsg["led_mode"] = "-1";
+
+            String uri = $"http://{ledInfo.IP}:{ledInfo.Port}";
+
+            String strRet = await SendJsonData(uri, SendMsg.ToString(Newtonsoft.Json.Formatting.Indented));
+
+            if (strRet == "")
+                return;
+
+            return;
+        }
 
         public async Task<bool> SendLedData(DetectInfo detectInfo)
         {
@@ -1245,7 +1270,8 @@ namespace SCWSvr.Model
         //==============================================================================
         #region [ Detect Func ]
         public async Task DetectFunc(int nDetectCount)
-        { 
+        {            
+
             OperMsg = $"{nDetectCount}차 단속을 시작 합니다. [사진 캡처]";
             LogFile.WriteLog($"{SiteID} " + OperMsg);
 
