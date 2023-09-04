@@ -218,6 +218,19 @@ namespace SCWProxy.ViewModel
             System.Diagnostics.Process.Start(@".\Resources\helper.chm");
         }
 
+        private RelayCommand _DevTestCommand = null;
+        public RelayCommand DevTestCommand
+        {
+            get { return _DevTestCommand ?? (_DevTestCommand = new RelayCommand(OnDevTestCommand)); }
+        }
+
+        private void OnDevTestCommand()
+        {
+            LocalDebugTestWin TestWin = new LocalDebugTestWin();
+            TestWin.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            TestWin.ShowDialog();
+        }
+
         #region [ ExtendMode Prop ]
 
         public string WebSvrPort

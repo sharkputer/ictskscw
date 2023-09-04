@@ -14,6 +14,9 @@ using IctSkCommon;
 using System.Windows.Threading;
 using IctSkCommon.Utils;
 using System.Runtime.InteropServices;
+using IctSkCommon.LED;
+using System.IO.Ports;
+using System.Windows;
 
 namespace SCWProxy.Model
 {
@@ -292,12 +295,22 @@ namespace SCWProxy.Model
 
                 extend_selection = 0;
                 extend_time = 0;
+
+                if (SigColor != color) 
+                    GetLEDList().ForEach((e) => {
+                        Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                    });
             }
             else if (color == SignalColor.Signal_Green)
             {
                 OperMsg = $"신호정보가 수신 되었습니다. {SigColor} => {color}";
                 //RemainingTime = $"{remainingtime.ToString()}초";
                 IsFlash = isflash ? "O" : "X";
+
+                if (SigColor != color)
+                    GetLEDList().ForEach((e) => {
+                        Task.Run(() => SendLED_CarStop(e.Item1, e.Item2));
+                    });
 
                 //IsExtend = isextend ? "O" : "X";
                 if (isextend)
@@ -442,7 +455,7 @@ namespace SCWProxy.Model
             foreach(DeviceInfo dev in DeviceList)
             {
                 // 신호제어기/신호연계모듈은 별도로 접속한다.
-                if(dev.DevType == "027" || dev.DevType == "028")
+                if (dev.DevType == "027" || dev.DevType == "028")
                 {
                     DisconnectDev();
 
@@ -469,13 +482,232 @@ namespace SCWProxy.Model
                         SendExtendDetectSvrTimer.Start();
                     }
 
-                        
+
 
                     CurSelDevice = dev;
                     break;
                 }
+                else if (dev.DevType == "030")
+                {
+                    InitSerialPort();
+                    OpenSerialPort();
+                }
             }
         }
+
+        #region [ 시리얼 통신 형 신호 연계 & 연장 장비 ]
+
+        SerialPort DevSerial = new SerialPort();
+
+
+        private void InitSerialPort()
+        {
+            DevSerial.PortName = Setting.INI.GetValue("Serial", "Port");
+            DevSerial.BaudRate = int.Parse(Setting.INI.GetValue("Serial", "Baudrate"));
+            DevSerial.DataBits = int.Parse(Setting.INI.GetValue("Serial", "Data_Bits"));
+            DevSerial.StopBits = StopBits.One;
+            DevSerial.Parity = Parity.None;
+        }
+
+        private void OpenSerialPort()
+        {
+            try
+            {
+                DevSerial.Open();
+                DevSerial.DataReceived += DevSerial_DataReceived;
+
+                ProcDevSerial_DataSend();
+            }
+            catch(Exception ex)
+            {
+                {
+                    string header = "확인";
+                    string content = $"해당 시리얼 포트에 접속을 실패하였습니다.\n포트 변경 후 다시 실행하여 주시기 바랍니다.";
+                    string okbuttoncontent = "닫기";
+
+                    IctSkCommon.Dialog.RadSimpleDialog.Alert(header, content, okbuttoncontent, Application.Current.Resources["RadWindowStyleKR"] as Style);
+                }
+
+                LogFile.WriteLog($"해당 시리얼 포트에 접속을 실패하였습니다.\n(Msg)\n{ex.Message}");
+                Environment.Exit(0);
+            }
+
+
+        }
+
+        
+
+        private void DevSerial_DataReceived(object sender, SerialDataReceivedEventArgs e)
+        {
+            try
+            {
+                byte[] receiveData = new byte[256];
+                int nLen = DevSerial.Read(receiveData, 0, receiveData.Length);
+
+                if (nLen < 1)
+                    return;
+
+                RecvTime = DateTime.Now;
+
+                byte[] RecvData;
+                if (RecvPrvData != null)
+                {
+                    RecvData = new byte[RecvPrvData.Length + nLen];
+
+                    Buffer.BlockCopy(RecvPrvData, 0, RecvData, 0, RecvPrvData.Length);
+                    Buffer.BlockCopy(receiveData, 0, RecvData, RecvPrvData.Length, nLen);
+                }
+                else
+                {
+                    RecvData = new byte[nLen];
+                    Buffer.BlockCopy(receiveData, 0, RecvData, 0, nLen);
+                }
+
+                string hexstr = BitConverter.ToString(RecvData).Replace("-", " ");
+                System.Diagnostics.Debug.WriteLine("Recv Data =>" + hexstr);
+
+
+                int pos = 0;
+
+
+                // 한국 전기 교통 신호제어기 처리
+
+                if (IsExtendDevice)
+                {
+                    pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
+                    if (pos != -1)
+                    {
+                        if ((pos + 11) <= RecvData.Length)
+                        {
+                            byte[] RealData = new byte[11];
+                            Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
+
+                            // 비원 이미지 처리
+                            SignalColor color = RealData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
+                            bool isflash = RealData[7] == 0x10 ? true : false;
+                            bool isextend = RealData[8] == 0x10 ? true : false;
+                            int remainingtime = RealData[6];
+
+                            if (color != SigColor ||
+                                isflash != prvisflash ||
+                                isextend != prvisextend ||
+                                remainingtime != prvremainingtime)
+                            {
+                                SignalChange(color, isflash, isextend, remainingtime);
+                            }
+
+
+                            if (GlobalVariable.Instance.Logging_IsShowSerialRecv)
+                            {
+                                string str = "";
+                                for (int i = 0; i < RealData.Length; i++)
+                                {
+                                    str += string.Format("{0:x2} ", RealData[i]);
+                                }
+
+                                Console.WriteLine(str);
+
+                                
+                            }
+
+                            RecvPrvData = null;
+                            return;
+                        }
+                    }
+                }
+            }
+            catch(Exception ex)
+            {
+                string msg = $"DevSerial_DataReceived Error\n(Msg)\n{ex.Message}";
+                if (GlobalVariable.Instance.Logging_IsShowSerialRecv)
+                    Console.WriteLine(msg);
+                msg += $"\n(StackTrace)\n{ex.StackTrace}";
+                LogFile.WriteLog(msg);
+            }
+            
+        }
+
+        private void ProcDevSerial_DataSend()
+        {
+            Task.Run(() =>
+            {
+                while (DevSerial.IsOpen)
+                {
+                    try
+                    {
+                        byte[] Send_Data = new byte[11];
+
+                        Send_Data[0] = 0x7E;
+                        Send_Data[1] = 0x7E;
+                        Send_Data[2] = 8;
+                        Send_Data[3] = 0x01;
+                        Send_Data[4] = 0x11;
+
+                        if (GlobalVariable.Instance.ManualSend_IsActivate)
+                        {
+
+                            Send_Data[5] = (byte)(GlobalVariable.Instance.ManualSend_ExtendTime == 0 ? 0x00 : 0x10);
+                        }
+                        else
+                        {
+                            if (extend_selection == 0)
+                            {
+                                Send_Data[5] = 0x00;
+                            }
+                            else if (extend_selection == 1)
+                            {
+                                Send_Data[5] = 0x10;
+                            }
+                        }
+
+
+                        Send_Data[6] = GlobalVariable.Instance.ManualSend_IsActivate ? (byte)GlobalVariable.Instance.ManualSend_ExtendTime : (byte)extend_time;
+
+                        Send_Data[7] = 0x11;
+                        Send_Data[8] = 0x00; //에러코드
+
+                        byte LRC = 0x00;
+
+                        for (int i = 2; i < 9; i++)
+                        {
+                            LRC ^= Send_Data[i];
+                        }
+
+
+                        Send_Data[9] = LRC;
+
+                        Send_Data[10] = 0x7F;
+
+                        DevSerial.Write(Send_Data, 0, Send_Data.Length);
+
+                        if (GlobalVariable.Instance.Logging_IsShowSerialSend)
+                        {
+                            string str = "";
+                            for (int i = 0; i < Send_Data.Length; i++)
+                            {
+                                str += string.Format("{0:x2} ", Send_Data[i]);
+                            }
+
+                            Console.WriteLine(str);
+                        }
+                    }
+                    catch(Exception ex)
+                    {
+                        string msg = $"ProcDevSerial_DataSend Error\n(Msg)\n{ex.Message}";
+                        if (GlobalVariable.Instance.Logging_IsShowSerialSend)
+                            Console.WriteLine(msg);
+                        msg += $"\n(StackTrace)\n{ex.StackTrace}";
+                        LogFile.WriteLog(msg);
+                    }
+                    finally
+                    {
+                        Task.Delay(TimeSpan.FromMilliseconds(GlobalVariable.Instance.SendSerialIntervalMs));
+                    }
+                }
+            });
+        }
+
+        #endregion
 
         private void SendExtendDetectSvrTimer_Tick(object sender, EventArgs e)
         {
@@ -909,6 +1141,201 @@ namespace SCWProxy.Model
 
             ConnectDev();
         }
+
+        #endregion
+
+        #region [ 신호연장 시스템용 전광판 문구 전송 ]
+
+        public List<Tuple<string, int>> GetLEDList()
+        {
+            List<Tuple<string, int>> LEDList = new List<Tuple<string, int>>();
+
+            if (GlobalVariable.Instance.IsUseAdtronicLED)
+            {
+                int cnt = int.Parse(Setting.INI.GetValue("LED", "Count"));
+
+                for (int i = 1; i <= cnt; i++)
+                {
+                    string ip = Setting.INI.GetValue($"LED{i}", "IP");
+                    int port = int.Parse(Setting.INI.GetValue($"LED{i}", "Port"));
+
+                    LEDList.Add(new Tuple<string, int>(ip, port));
+                }
+            }
+
+            return LEDList;
+        }
+
+        public void SendLED_Basicboard(string ip, int port)
+        {
+            string text = AppConfiguration.GetAppConfig("LED_Basicboard_Text");
+            string fg = AppConfiguration.GetAppConfig("LED_Basicboard_Fg");
+            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Staytime"));
+            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Effectspeed"));
+            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Isblink"));
+
+            // 이후 ip, port와 함께 처리할 작업
+
+            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+            List<bool> isblink_list = new List<bool>();
+
+            foreach (char t in fg)
+            {
+                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                bgcolor.Add(Adtronic.BackgroundColor.Black);
+                fontfamily.Add(Adtronic.FontFamily.GULIM);
+                isblink_list.Add(isblink);
+            }
+
+            Adtronic.LEDTcpAdtronic result =  Adtronic.SendRoom(ip, port,
+                Adtronic.Room.Room_1,
+                text,
+                textcolor,
+                bgcolor,
+                fontfamily,
+                isblink_list,
+                Adtronic.EffectOpen.MoveLeft,
+                Adtronic.EffectClose.MoveLeft,
+                Adtronic.EffectSpeed.Speed_3,
+                Adtronic.StayTime.Sec_3);
+
+            LogFile.WriteLog($"SendLED_Basicboard IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+        }
+
+        public void SendLED_CarStop(string ip, int port)
+        {
+            bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_CarStop_IsActivate"));
+            string text = AppConfiguration.GetAppConfig("LED_CarStop_Text");
+            string fg = AppConfiguration.GetAppConfig("LED_CarStop_Fg");
+            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Staytime"));
+            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Effectspeed"));
+            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Isblink"));
+
+
+            // 이후 ip, port와 함께 처리할 작업
+
+            if (!isActivate)
+                return;
+
+            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+            List<bool> isblink_list = new List<bool>();
+
+            foreach (char t in fg)
+            {
+                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                bgcolor.Add(Adtronic.BackgroundColor.Black);
+                fontfamily.Add(Adtronic.FontFamily.GULIM);
+                isblink_list.Add(isblink);
+            }
+
+            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+                text,
+                textcolor,
+                bgcolor,
+                fontfamily,
+                isblink_list,
+                Adtronic.EffectOpen.MoveLeft,
+                Adtronic.EffectClose.MoveLeft,
+                Adtronic.EffectSpeed.Speed_3,
+                Adtronic.StayTime.Sec_3);
+
+            LogFile.WriteLog($"SendLED_CarStop IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+        }
+
+        public void SendLED_Remaining(string ip, int port)
+        {
+            bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_Remaining_IsActivate"));
+            int remain_time = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Remain_time"));
+            string text = AppConfiguration.GetAppConfig("LED_Remaining_Text");
+            string fg = AppConfiguration.GetAppConfig("LED_Remaining_Fg");
+            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Staytime"));
+            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Effectspeed"));
+            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Isblink"));
+
+
+            // 이후 ip, port와 함께 처리할 작업
+
+            if (!isActivate)
+                return;
+
+            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+            List<bool> isblink_list = new List<bool>();
+
+            foreach (char t in fg)
+            {
+                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                bgcolor.Add(Adtronic.BackgroundColor.Black);
+                fontfamily.Add(Adtronic.FontFamily.GULIM);
+                isblink_list.Add(isblink);
+            }
+
+            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+                text,
+                textcolor,
+                bgcolor,
+                fontfamily,
+                isblink_list,
+                Adtronic.EffectOpen.MoveLeft,
+                Adtronic.EffectClose.MoveLeft,
+                Adtronic.EffectSpeed.Speed_3,
+                Adtronic.StayTime.Sec_3);
+
+            LogFile.WriteLog($"SendLED_Remaining IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+        }
+
+        public void SendLED_Extend(string ip, int port)
+        {
+            bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_Extend_IsActivate"));
+            string text = AppConfiguration.GetAppConfig("LED_Extend_Text");
+            string fg = AppConfiguration.GetAppConfig("LED_Extend_Fg");
+            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Extend_Staytime"));
+            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Extend_Effectspeed"));
+            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Extend_Isblink"));
+
+            // 이후 ip, port와 함께 처리할 작업
+
+            if (!isActivate)
+                return;
+
+            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+            List<bool> isblink_list = new List<bool>();
+
+            foreach (char t in fg)
+            {
+                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                bgcolor.Add(Adtronic.BackgroundColor.Black);
+                fontfamily.Add(Adtronic.FontFamily.GULIM);
+                isblink_list.Add(isblink);
+            }
+
+            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+                text,
+                textcolor,
+                bgcolor,
+                fontfamily,
+                isblink_list,
+                Adtronic.EffectOpen.MoveLeft,
+                Adtronic.EffectClose.MoveLeft,
+                Adtronic.EffectSpeed.Speed_3,
+                Adtronic.StayTime.Sec_3);
+
+            LogFile.WriteLog($"SendLED_Extend IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+        }
+
+        public void SendLED_EventOff(string ip, int port)
+        {
+            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOff(ip, port);
+            LogFile.WriteLog($"SendLED_EventOff IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+        }
+
 
         #endregion
     }

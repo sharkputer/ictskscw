@@ -156,6 +156,14 @@ namespace SCWProxy
         public ServerInfo ExtendDetectServer { get; set; } = new ServerInfo();
 
         public bool IsUseExtend { get; set; } = false;
+        public bool IsUseSerial { get; set; } = false;
+        public int SendSerialIntervalMs { get; set; } = 100;
+        public bool IsUseAdtronicLED { get; set; } = false;
+        public bool Logging_IsShowSerialSend = true;
+        public bool Logging_IsShowSerialRecv = true;
+        public int ManualSend_ExtendTime = 0;
+        public bool ManualSend_IsActivate = false;
+
         public bool IsUseCudo { get; set; } = false;
         #endregion
 
@@ -192,7 +200,13 @@ namespace SCWProxy
 
         private void LoadSystemInfo()
         {
-            try { IsUseExtend = bool.Parse((AppConfiguration.GetAppConfig("IsUseExtend") == null ? "False" : AppConfiguration.GetAppConfig("IsUseExtend"))); }
+            try
+            {
+                IsUseExtend = bool.Parse((AppConfiguration.GetAppConfig("IsUseExtend") == null ? "False" : AppConfiguration.GetAppConfig("IsUseExtend")));
+                IsUseSerial = bool.Parse((AppConfiguration.GetAppConfig("IsUseSerial") == null ? "False" : AppConfiguration.GetAppConfig("IsUseSerial")));
+                SendSerialIntervalMs = int.Parse((AppConfiguration.GetAppConfig("SendSerialIntervalMs") == null ? "100" : AppConfiguration.GetAppConfig("SendSerialIntervalMs")));
+                IsUseAdtronicLED = bool.Parse((AppConfiguration.GetAppConfig("IsUseAdtronicLED") == null ? "False" : AppConfiguration.GetAppConfig("IsUseAdtronicLED")));
+            }
             catch { IsUseExtend = false; }
         }
 
@@ -246,12 +260,20 @@ namespace SCWProxy
             DeviceInfo dev = new DeviceInfo();
             dev.IP = ip;
             dev.Port = port;
-            dev.DevType = "027";
+
+            if (IsUseSerial)
+                dev.DevType = "030";
+            else
+                dev.DevType = "027";
 
             site.DeviceList.Add(dev);
             site.ConnectDev();
 
             Sites.Add(site);
+
+            site.GetLEDList().ForEach((e) => {
+                Task.Run(() => site.SendLED_Basicboard(e.Item1, e.Item2));
+            });
         }
 
         #endregion
