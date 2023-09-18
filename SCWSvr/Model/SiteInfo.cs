@@ -15,6 +15,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -1051,9 +1052,16 @@ namespace SCWSvr.Model
             ServerInfo Server = GlobalVariable.Instance().InnodepServer;
             String uri = $"http://{Server.IP}:{Server.Port}/evt-rly/api/v1/event/cross_stop_lane";
 
+            // 인증 토큰 생성
+            SHA256Managed sha256Managed = new SHA256Managed();
+            string str = $"CROSS_STOP_LANE_EVENT:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:********";
+            byte[] encryptBytes = sha256Managed.ComputeHash(Encoding.UTF8.GetBytes(str));
+            string token = Convert.ToBase64String(encryptBytes);
+
             using (HttpClient client = new HttpClient())
             {
                 var content = new StringContent(SendMsg.ToString(), Encoding.UTF8, "application/json");
+                client.DefaultRequestHeaders.Add("x-auth-token", token);
 
                 HttpResponseMessage response = await client.PostAsync(uri, content);
 
