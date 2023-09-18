@@ -412,6 +412,10 @@
       <Project>{0ad96152-eb0c-4f31-b4f4-583ce88a5046}</Project>
       <Name>RTSP</Name>
     </ProjectReference>
+    <ProjectReference Include="..\..\thirdpartylib\EmergencyBellLib\EmergencyBellLib.csproj">
+      <Project>{B3B7B8B8-FD48-4A14-B6C5-44DA268514B7}</Project>
+      <Name>EmergencyBellLib</Name>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <BootstrapperPackage Include=".NETFramework,Version=v4.6.1">
