@@ -45,6 +45,16 @@ namespace SCWSvr.Model
         public String DongCode { set; get; }
         public String Title { set; get; }
 
+        // 비상벨
+        public string AuroraBellPhoneNum { get; set; }
+
+        public bool IsAfterChangeSig_StopLineNotComply { get; set; } = true;
+        public bool IsAfterChangeSig_StopLineComply { get; set; } = true;
+        public bool IsAfterChangeSig_StopLineNoCar { get; set; } = true;
+        public bool IsAfterChangeSig_SigRed { get; set; } = true;
+        public bool IsAfterChangeSig_DetectBicycle { get; set; } = true;
+        public bool IsAfterChangeSig_DetectJaywalk { get; set; } = true;
+
         // Current Signal
         private SignalColor _SigColor;
         public SignalColor SigColor
@@ -267,13 +277,17 @@ namespace SCWSvr.Model
 
             // 기존 단속 자료 초기화
             InitDetectInfo();
+            Init_SoundFlag();
 
             DateTime dt1 = DateTime.Now;
 
             for (int DetectCount = 0; DetectCount <= DetectProcNum; DetectCount++)
             {
                 if (SigColor == SignalColor.Signal_Red)
+                {
+                    Task.Run(() => PlayAuroraSound_SigRed());
                     return;
+                }
 
                 if (DetectCount == 0)
                 {
@@ -848,6 +862,8 @@ namespace SCWSvr.Model
                         {
                             Task t3 = Task.Run(() => SendInnodepServerData(detectInfo));
                         }
+
+                        Task.Run(() => PlayAuroraSound_StopLineNotComply());
                     }
 
                     if (IsUploadData)
@@ -947,9 +963,32 @@ namespace SCWSvr.Model
             if (!DetectDic.Any(item => item.Value.IsIntrudeCar == true))
                 return;
 
+            Task.Run(() => PlayAuroraSound_StopLineComply());
+
             JObject SendMsg = new JObject();
 
             SendMsg["led_mode"] = "-1";
+
+            String uri = $"http://{ledInfo.IP}:{ledInfo.Port}";
+
+            String strRet = await SendJsonData(uri, SendMsg.ToString(Newtonsoft.Json.Formatting.Indented));
+
+            if (strRet == "")
+                return;
+
+            return;
+        }
+
+        public async Task SendLEDJayWalk()
+        {
+            DeviceInfo ledInfo = DeviceList.FirstOrDefault(l => l.DevType == "006");
+
+            if (ledInfo == null)
+                return;
+
+            JObject SendMsg = new JObject();
+
+            SendMsg["event_code"] = "50";
 
             String uri = $"http://{ledInfo.IP}:{ledInfo.Port}";
 
@@ -1312,6 +1351,7 @@ namespace SCWSvr.Model
             else if(nRetCount == 0)
             {
                 OperMsg = "AI Server - 검출된 차량이 없습니다.";
+                PlayAuroraSound_StopLineNoCar();
                 LogFile.WriteLog($"{SiteID} " + OperMsg);
                 return;
             }
@@ -1349,6 +1389,135 @@ namespace SCWSvr.Model
 
             OperMsg = "결과 전송 완료";
             LogFile.WriteLog($"{SiteID} " + OperMsg);
+        }
+
+        #endregion
+
+        #region [ Aurora Emergency Bell Func ]
+
+        public void PlayAuroraSound_StopLineNotComply()
+        {
+            if (IsAfterChangeSig_StopLineNotComply)
+                IsAfterChangeSig_StopLineNotComply = false;
+            else
+                return;
+
+            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_StopLineNotComply);
+
+            if (result.IsSuccess)
+            {
+                LogFile.WriteLog("PlayAuroraSound_StopLineNotComply Send Sucess");
+            }
+            else
+            {
+                LogFile.WriteLog($"PlayAuroraSound_StopLineNotComply Send Failed\n(Message)\n{result.Ex.Message}");
+            }
+        }
+
+
+        public void PlayAuroraSound_StopLineComply()
+        {
+            if (IsAfterChangeSig_StopLineComply)
+                IsAfterChangeSig_StopLineComply = false;
+            else
+                return;
+
+            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_StopLineComply);
+
+            if (result.IsSuccess)
+            {
+                LogFile.WriteLog("PlayAuroraSound_StopLineComply Send Sucess");
+            }
+            else
+            {
+                LogFile.WriteLog($"PlayAuroraSound_StopLineComply Send Failed\n(Message)\n{result.Ex.Message}");
+            }
+        }
+
+        public void PlayAuroraSound_StopLineNoCar()
+        {
+            if (IsAfterChangeSig_StopLineNoCar)
+                IsAfterChangeSig_StopLineNoCar = false;
+            else
+                return;
+
+            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_StopLineNoCar);
+
+            if (result.IsSuccess)
+            {
+                LogFile.WriteLog("PlayAuroraSound_StopLineNoCar Send Sucess");
+            }
+            else
+            {
+                LogFile.WriteLog($"PlayAuroraSound_StopLineNoCar Send Failed\n(Message)\n{result.Ex.Message}");
+            }
+        }
+
+        public void PlayAuroraSound_DetectBicycle()
+        {
+            if (IsAfterChangeSig_DetectBicycle)
+                IsAfterChangeSig_DetectBicycle = false;
+            else
+                return;
+
+            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_DetectBicycle);
+
+            if (result.IsSuccess)
+            {
+                LogFile.WriteLog("PlayAuroraSound_DetectBicycle Send Sucess");
+            }
+            else
+            {
+                LogFile.WriteLog($"PlayAuroraSound_DetectBicycle Send Failed\n(Message)\n{result.Ex.Message}");
+            }
+        }
+
+        public void PlayAuroraSound_SigRed()
+        {
+            if (IsAfterChangeSig_SigRed)
+                IsAfterChangeSig_SigRed = false;
+            else
+                return;
+
+            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_SigRed);
+
+            if (result.IsSuccess)
+            {
+                LogFile.WriteLog("PlayAuroraSound_SigRed Send Sucess");
+            }
+            else
+            {
+                LogFile.WriteLog($"PlayAuroraSound_SigRed Send Failed\n(Message)\n{result.Ex.Message}");
+            }
+        }
+
+        public void PlayAuroraSound_DetectJaywalk()
+        {
+            if (IsAfterChangeSig_DetectJaywalk)
+                IsAfterChangeSig_DetectJaywalk = false;
+            else
+                return;
+
+            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_DetectJaywalk);
+
+            if (result.IsSuccess)
+            {
+                LogFile.WriteLog("PlayAuroraSound_DetectJaywalk Send Sucess");
+            }
+            else
+            {
+                LogFile.WriteLog($"PlayAuroraSound_DetectJaywalk Send Failed\n(Message)\n{result.Ex.Message}");
+            }
+        }
+
+        public void Init_SoundFlag()
+        {
+            IsAfterChangeSig_StopLineNotComply = true;
+            IsAfterChangeSig_StopLineComply = true;
+            IsAfterChangeSig_StopLineNoCar = true;
+            IsAfterChangeSig_SigRed = true;
+            IsAfterChangeSig_DetectBicycle = true;
+            IsAfterChangeSig_DetectJaywalk = true;
         }
 
         #endregion

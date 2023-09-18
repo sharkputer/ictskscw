@@ -201,6 +201,7 @@ namespace SCWSvr
         {
             WebSvr = new Server(Network.GetIP(), GlobalVariable.Instance().WebServerPort, false, HomeIndex);
             WebSvr.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/signallight/setColor(.*)$"), SignalChangeHandler);
+            WebSvr.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/EventCode(.*)$"), DoEventCode);
 
             WebSvr.Start();
         }
@@ -227,6 +228,83 @@ namespace SCWSvr
 
             string Name = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
             await ctx.Response.Send($"(Default URL) {Name} is running !!!!");
+        }
+
+        async Task DoEventCode(HttpContext ctx)
+        {
+            string request = ctx.Request.DataAsString;
+            string response = "";
+
+            try
+            {
+                JObject obj = JObject.Parse(request);
+
+                if (obj != null)
+                {
+                    string event_code = obj["event_code"].ToString();
+                    string cam_ip = obj["camera_ip"].ToString();
+                    SiteInfo site = null;
+
+                    foreach (SiteInfo s in GlobalVariable.Instance().Sites)
+                    {
+                        site = s.FindDevByIP(cam_ip) != null ? s : null;
+                    }
+
+                    if (site != null)
+                    {
+                        switch (event_code)
+                        {
+                            // 무단횡단
+                            case "50":
+                                {
+                                    if (site.SigColor == SignalColor.Signal_Red)
+                                    {
+                                        Task.Run(() => site.PlayAuroraSound_DetectJaywalk());
+                                        Task.Run(() => site.SendLEDJayWalk());
+                                    }
+                                    break;
+                                }
+
+                            // 자전거
+                            case "54":
+                                {
+                                    if (site.SigColor == SignalColor.Signal_Red)
+                                    {
+                                        Task.Run(() => site.PlayAuroraSound_DetectJaywalk());
+                                    }
+                                    else
+                                        Task.Run(() => site.PlayAuroraSound_DetectBicycle());
+                                    break;
+                                }
+                        }
+                    }
+
+                    
+
+                    JObject json = new JObject();
+                    json["result_code"] = "0";
+                    json["result_desc"] = "success";
+
+                    response = json.ToString();
+                }         
+            }
+            catch (Exception ex)
+            {
+                JObject json = new JObject();
+                json["result_code"] = "99";
+                json["result_desc"] = "failed";
+
+                response = json.ToString();
+
+                LogFile.WriteLog($"DoEventCode\n(Error)\n{ex.Message}\n(StackTrace)\n{ex.StackTrace}\n(Request)\n{request}");
+                return;
+            }
+            finally
+            {
+                ctx.Response.StatusCode = 200;
+                ctx.Response.StatusDescription = "OK";
+                await ctx.Response.Send(response);
+            }
         }
 
         async Task SignalChangeHandler(HttpContext ctx)

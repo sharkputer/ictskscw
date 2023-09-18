@@ -1,4 +1,5 @@
-﻿using IctSkCommon;
+﻿using EmergencyBellLib;
+using IctSkCommon;
 using IctSkCommon.Utils;
 using log4net;
 using MySql.Data.MySqlClient;
@@ -229,6 +230,15 @@ namespace SCWSvr
 
         public bool IsSendInnodepServer { get; set; }
         public ServerInfo InnodepServer { get; set; }
+        public bool IsSendAuroraServer { get; set; }
+        public ServerInfo AuroraEmergencyServer { get; set; }
+        public AuroraEmergencyBellLib AuroraEmergencyServerLib { get; set; }
+        public string SoundNum_StopLineNotComply { get; set; }
+        public string SoundNum_StopLineComply { get; set; }
+        public string SoundNum_StopLineNoCar { get; set; } 
+        public string SoundNum_DetectBicycle { get; set; }
+        public string SoundNum_SigRed { get; set; }
+        public string SoundNum_DetectJaywalk { get; set; }
 
         //==============================================================================
         // [2020-11-29, By Pointor] - LPR Manager
@@ -262,6 +272,8 @@ namespace SCWSvr
 
             LoadSystemInfo();
 
+            if (IsSendAuroraServer)
+                LoadAuroraSoundNum();
 
 
             StartCheckTempResultData();
@@ -590,6 +602,15 @@ namespace SCWSvr
             return server;
         }
 
+        public void LoadAuroraSoundNum()
+        {
+            SoundNum_StopLineNotComply = (AppConfiguration.GetAppConfig("SoundNum_StopLineNotComply") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_StopLineNotComply"));
+            SoundNum_StopLineComply = (AppConfiguration.GetAppConfig("SoundNum_StopLineComply") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_StopLineComply"));
+            SoundNum_StopLineNoCar = (AppConfiguration.GetAppConfig("SoundNum_StopLineNoCar") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_StopLineNoCar"));
+            SoundNum_DetectBicycle = (AppConfiguration.GetAppConfig("SoundNum_DetectBicycle") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_DetectBicycle"));
+            SoundNum_SigRed = (AppConfiguration.GetAppConfig("SoundNum_SigRed") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_SigRed"));
+            SoundNum_DetectJaywalk = (AppConfiguration.GetAppConfig("SoundNum_DetectJaywalk") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_DetectJaywalk"));
+        }
 
         public void LoadClientInfo()
         {
@@ -727,6 +748,16 @@ namespace SCWSvr
             {
                 string InnodepServerId = (AppConfiguration.GetAppConfig("InnodepServer") == null ? "55" : AppConfiguration.GetAppConfig("InnodepServer"));
                 InnodepServer = GetServerInfo(InnodepServerId);
+            }
+
+            IsSendAuroraServer = bool.Parse(AppConfiguration.GetAppConfig("IsSendAuroraServer") == null ? "false" : AppConfiguration.GetAppConfig("IsSendAuroraServer"));
+            if (IsSendInnodepServer)
+            {
+                string AuroraServerId = (AppConfiguration.GetAppConfig("AuroraEmergencyServer") == null ? "40" : AppConfiguration.GetAppConfig("AuroraEmergencyServer"));
+                AuroraEmergencyServer = GetServerInfo(AuroraServerId);
+                AuroraEmergencyServerLib = new AuroraEmergencyBellLib();
+                AuroraEmergencyServerLib.ServerIP = AuroraEmergencyServer.IP;
+                AuroraEmergencyServerLib.ServerPort = AuroraEmergencyServer.Port;
             }
         }
 
@@ -876,6 +907,11 @@ namespace SCWSvr
                                 dev.LoadEventGroupID();
                                 // Area Info
                                 dev.LoadAreaInfo();
+                            }
+                            // 오로라 비상벨
+                            else if (dev.DevType == "040")
+                            {
+                                site.AuroraBellPhoneNum = (reader["audio_id"].ToString());
                             }
 
                             site.DeviceList.Add(dev);
