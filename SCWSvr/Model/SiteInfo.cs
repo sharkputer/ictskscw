@@ -54,6 +54,7 @@ namespace SCWSvr.Model
         public bool IsAfterChangeSig_StopLineNoCar { get; set; } = true;
         public bool IsAfterChangeSig_SigRed { get; set; } = true;
         public bool IsAfterChangeSig_DetectBicycle { get; set; } = true;
+        public bool IsAfterSecFinishedFirstDetect { get; set; } = true;
         public bool IsAfterChangeSig_DetectJaywalk { get; set; } = true;
 
         // Current Signal
@@ -302,6 +303,7 @@ namespace SCWSvr.Model
                     await DetectFunc(DetectCount);
 
                     SendLedIsIntrudeCar();
+                    Init_IsAfterSecFinishedFirstDetect();
                 }
                 else
                 {
@@ -1405,6 +1407,9 @@ namespace SCWSvr.Model
 
         public void PlayAuroraSound_StopLineNotComply()
         {
+            if (AuroraBellPhoneNum == null || AuroraBellPhoneNum == "")
+                return;
+
             if (IsAfterChangeSig_StopLineNotComply)
                 IsAfterChangeSig_StopLineNotComply = false;
             else
@@ -1425,6 +1430,9 @@ namespace SCWSvr.Model
 
         public void PlayAuroraSound_StopLineComply()
         {
+            if (AuroraBellPhoneNum == null || AuroraBellPhoneNum == "")
+                return;
+
             if (IsAfterChangeSig_StopLineComply)
                 IsAfterChangeSig_StopLineComply = false;
             else
@@ -1444,6 +1452,9 @@ namespace SCWSvr.Model
 
         public void PlayAuroraSound_StopLineNoCar()
         {
+            if (AuroraBellPhoneNum == null || AuroraBellPhoneNum == "")
+                return;
+
             if (IsAfterChangeSig_StopLineNoCar)
                 IsAfterChangeSig_StopLineNoCar = false;
             else
@@ -1463,10 +1474,25 @@ namespace SCWSvr.Model
 
         public void PlayAuroraSound_DetectBicycle()
         {
+            if (AuroraBellPhoneNum == null || AuroraBellPhoneNum == "")
+                return;
+
             if (IsAfterChangeSig_DetectBicycle)
                 IsAfterChangeSig_DetectBicycle = false;
             else
                 return;
+
+            DateTime n = DateTime.Now;
+            TimeSpan timeout = TimeSpan.FromSeconds(10);
+            while (true)
+            {
+                if (IsAfterSecFinishedFirstDetect)
+                    break;
+                else if ((DateTime.Now - n).TotalSeconds >= timeout.TotalSeconds)
+                    return;
+                else
+                    Task.Delay(TimeSpan.FromMilliseconds(500));
+            }
 
             var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_DetectBicycle);
 
@@ -1482,6 +1508,9 @@ namespace SCWSvr.Model
 
         public void PlayAuroraSound_SigRed()
         {
+            if (AuroraBellPhoneNum == null || AuroraBellPhoneNum == "")
+                return;
+
             if (IsAfterChangeSig_SigRed)
                 IsAfterChangeSig_SigRed = false;
             else
@@ -1501,6 +1530,9 @@ namespace SCWSvr.Model
 
         public void PlayAuroraSound_DetectJaywalk()
         {
+            if (AuroraBellPhoneNum == null || AuroraBellPhoneNum == "")
+                return;
+
             if (IsAfterChangeSig_DetectJaywalk)
                 IsAfterChangeSig_DetectJaywalk = false;
             else
@@ -1525,7 +1557,17 @@ namespace SCWSvr.Model
             IsAfterChangeSig_StopLineNoCar = true;
             IsAfterChangeSig_SigRed = true;
             IsAfterChangeSig_DetectBicycle = true;
+            IsAfterSecFinishedFirstDetect = false;
             IsAfterChangeSig_DetectJaywalk = true;
+        }
+
+        public void Init_IsAfterSecFinishedFirstDetect()
+        {
+            Task.Run(() =>
+            {
+                Task.Delay(TimeSpan.FromSeconds(5));
+                IsAfterSecFinishedFirstDetect = true;
+            });
         }
 
         #endregion
