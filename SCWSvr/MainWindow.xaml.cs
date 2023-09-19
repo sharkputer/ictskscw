@@ -259,8 +259,8 @@ namespace SCWSvr
                                 {
                                     if (site.SigColor == SignalColor.Signal_Red)
                                     {
-                                        Task.Run(() => site.PlayAuroraSound_DetectJaywalk());
-                                        Task.Run(() => site.SendLEDJayWalk());
+                                        Task.Run(() => site.PlayAuroraSound_SigRed());
+                                        //Task.Run(() => site.SendLEDJayWalk());
                                     }
                                     break;
                                 }
@@ -270,7 +270,7 @@ namespace SCWSvr
                                 {
                                     if (site.SigColor == SignalColor.Signal_Red)
                                     {
-                                        Task.Run(() => site.PlayAuroraSound_DetectJaywalk());
+                                        Task.Run(() => site.PlayAuroraSound_SigRed());
                                     }
                                     else
                                         Task.Run(() => site.PlayAuroraSound_DetectBicycle());
