@@ -245,13 +245,20 @@ namespace SCWSvr
                     string cam_ip = obj["camera_ip"].ToString();
                     SiteInfo site = null;
 
+                    //LogFile.WriteLog($"DEBUG DoEventCode code : {event_code}, ip : {cam_ip}");
+
                     foreach (SiteInfo s in GlobalVariable.Instance().Sites)
                     {
                         site = s.FindDevByIP(cam_ip) != null ? s : null;
+
+                        if (site != null)
+                            break;
                     }
 
                     if (site != null)
                     {
+                        LogFile.WriteLog($"DoEventCode site : {site.SiteID} code : {event_code}, ip : {cam_ip}");
+
                         switch (event_code)
                         {
                             // 무단횡단
@@ -259,7 +266,7 @@ namespace SCWSvr
                                 {
                                     if (site.SigColor == SignalColor.Signal_Red)
                                     {
-                                        Task.Run(() => site.PlayAuroraSound_SigRed());
+                                        Task.Run(() => site.PlayAuroraSound_DetectJaywalk());
                                         //Task.Run(() => site.SendLEDJayWalk());
                                     }
                                     break;
@@ -270,7 +277,7 @@ namespace SCWSvr
                                 {
                                     if (site.SigColor == SignalColor.Signal_Red)
                                     {
-                                        Task.Run(() => site.PlayAuroraSound_SigRed());
+                                        Task.Run(() => site.PlayAuroraSound_DetectJaywalk());
                                     }
                                     else
                                         Task.Run(() => site.PlayAuroraSound_DetectBicycle());

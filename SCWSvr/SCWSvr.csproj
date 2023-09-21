@@ -413,7 +413,7 @@
       <Name>RTSP</Name>
     </ProjectReference>
     <ProjectReference Include="..\..\thirdpartylib\EmergencyBellLib\EmergencyBellLib.csproj">
-      <Project>{B3B7B8B8-FD48-4A14-B6C5-44DA268514B7}</Project>
+      <Project>{b3b7b8b8-fd48-4a14-b6c5-44da268514b7}</Project>
       <Name>EmergencyBellLib</Name>
     </ProjectReference>
   </ItemGroup>

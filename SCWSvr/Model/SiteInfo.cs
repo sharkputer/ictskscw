@@ -283,14 +283,16 @@ namespace SCWSvr.Model
 
             DateTime dt1 = DateTime.Now;
 
+            if (SigColor == SignalColor.Signal_Red)
+            {
+                Task.Run(() => PlayAuroraSound_SigRed());
+                return;
+            }
+
+
             for (int DetectCount = 0; DetectCount <= DetectProcNum; DetectCount++)
             {
-                if (SigColor == SignalColor.Signal_Red)
-                {
-                    Task.Run(() => PlayAuroraSound_SigRed());
-                    return;
-                }
-
+                
                 if (DetectCount == 0)
                 {
                     LogFile.WriteLog($"초기 기다림 설정에 의해서 { DetectInitSleep / 1000}초 대기 합니다.");
@@ -963,7 +965,7 @@ namespace SCWSvr.Model
             if (ledInfo == null)
                 return;
 
-            if (!DetectDic.Any(item => item.Value.IsIntrudeCar == true))
+            if (DetectDic.Any(item => item.Value.IsIntrudeCar == true))
                 return;
 
             Task.Run(() => PlayAuroraSound_StopLineComply());
@@ -975,6 +977,8 @@ namespace SCWSvr.Model
             String uri = $"http://{ledInfo.IP}:{ledInfo.Port}";
 
             String strRet = await SendJsonData(uri, SendMsg.ToString(Newtonsoft.Json.Formatting.Indented));
+
+            LogFile.WriteLog($"[{SiteID}] SendLedIsIntrudeCar Result : {strRet}");
 
             if (strRet == "")
                 return;
@@ -1042,79 +1046,100 @@ namespace SCWSvr.Model
             return true;
         }
 
-        public async Task<bool> SendInnodepServerData(DetectInfo detectInfo)
+        public async Task SendInnodepServerData(DetectInfo detectInfo)
         {
-            JObject SendMsg = new JObject();
-            JObject location_info = new JObject();
-            JObject orign_msg = new JObject();
-
-            SendMsg["area"] = "11470";
-            SendMsg["event_code"] = "CROSS_STOP_LANE_EVENT";
-            SendMsg["event_asset_code"] = SiteID;
-            SendMsg["event_name"] = "정지 차선 위반 이벤트";
-            SendMsg["event_place_name"] = SiteName;
-            SendMsg["evnet_contents"] = "정지 차선 위반";
-            #region [ event_location ]
-            location_info["x"] = Longitude;
-            location_info["y"] = Latitude;
-            location_info["z"] = "0";
-            #endregion
-            SendMsg["event_location"] = location_info;
-            #region [ event_time ]
-            DateTime currentTime = DateTime.UtcNow;
-            long unixTimeStamp = (long)(currentTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
-            #endregion
-            SendMsg["event_time"] = unixTimeStamp;
-            #region [ orign_msg ]
-            if (detectInfo.LPRResult.IsSuccess)
+            try
             {
-                string LPRText = $"{LPRHeader}{detectInfo.LPRResult.CarNum.Substring(detectInfo.LPRResult.CarNum.Length - LPRLenghtFromEnd)}";
-                orign_msg["vhcl_no"] = Convert.ToBase64String(Encoding.Default.GetBytes(LPRText));
-            }
-            else
-            {
-                orign_msg["vhcl_no"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
-            }
+                if (AuroraBellPhoneNum == null || AuroraBellPhoneNum == "")
+                    return;
 
-            int MinAreaId = GlobalVariable.Instance().GetMinAreaIdFromSameDeviceId(detectInfo.LaneID).ToInt();
+                JObject SendMsg = new JObject();
+                JObject location_info = new JObject();
+                JObject orign_msg = new JObject();
 
-            if (MinAreaId != 0)
-            {
-                orign_msg["vhcl_lane"] = $"{detectInfo.LaneID - MinAreaId + 1} 차선";
-            }
-
-            Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
-            orign_msg["vhcl_image"] = Convert.ToBase64String(imgData);
-            orign_msg["vhcl_speed"] = "";
-            orign_msg["vhcl_cctv_ip"] = GetDetectCamInfo().IP;
-            #endregion
-            SendMsg["orign_msg"] = orign_msg;
-
-            ServerInfo Server = GlobalVariable.Instance().InnodepServer;
-            String uri = $"http://{Server.IP}:{Server.Port}/evt-rly/api/v1/event/cross_stop_lane";
-
-            // 인증 토큰 생성
-            SHA256Managed sha256Managed = new SHA256Managed();
-            string str = $"CROSS_STOP_LANE_EVENT:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:********";
-            byte[] encryptBytes = sha256Managed.ComputeHash(Encoding.UTF8.GetBytes(str));
-            string token = Convert.ToBase64String(encryptBytes);
-
-            using (HttpClient client = new HttpClient())
-            {
-                var content = new StringContent(SendMsg.ToString(), Encoding.UTF8, "application/json");
-                client.DefaultRequestHeaders.Add("x-auth-token", token);
-
-                HttpResponseMessage response = await client.PostAsync(uri, content);
-
-                if (response.IsSuccessStatusCode)
+                SendMsg["area"] = "11470";
+                SendMsg["event_code"] = "CROSS_STOP_LANE_EVENT";
+                SendMsg["event_asset_code"] = SiteID;
+                SendMsg["event_name"] = "정지 차선 위반 이벤트";
+                SendMsg["event_place_name"] = SiteName;
+                SendMsg["event_contents"] = "정지 차선 위반";
+                #region [ event_location ]
+                location_info["x"] = Longitude;
+                location_info["y"] = Latitude;
+                location_info["z"] = "0";
+                #endregion
+                SendMsg["event_location"] = location_info;
+                #region [ event_time ]
+                //DateTime currentTime = detectInfo.DetectTime;
+                //long unixTimeStamp = (long)(currentTime - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+                #endregion
+                SendMsg["event_time"] = ((DateTimeOffset)detectInfo.DetectTime).ToUnixTimeSeconds();
+                #region [ orign_msg ]
+                if (detectInfo.LPRResult.IsSuccess)
                 {
-                    return true;
+                    //string LPRText = $"{LPRHeader}{detectInfo.LPRResult.CarNum.Substring(detectInfo.LPRResult.CarNum.Length - LPRLenghtFromEnd)}";
+                    //orign_msg["vhcl_no"] = LPRText;
+                    orign_msg["vhcl_no"] = detectInfo.LPRResult.CarNum;
                 }
                 else
                 {
-                    return false;
+                    //orign_msg["vhcl_no"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
+                    orign_msg["vhcl_no"] = detectInfo.LPRResult.CarNum;
                 }
+
+                int MinAreaId = GlobalVariable.Instance().GetMinAreaIdFromSameDeviceId(detectInfo.LaneID).ToInt();
+
+                if (MinAreaId != 0)
+                {
+                    orign_msg["vhcl_lane"] = $"{detectInfo.LaneID - MinAreaId + 1} 차선";
+                }
+
+                Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
+                orign_msg["vhcl_image"] = Convert.ToBase64String(imgData);
+                orign_msg["vhcl_speed"] = "";
+                orign_msg["vhcl_cctv_ip"] = GetDetectCamInfo().IP;
+                #endregion
+                SendMsg["orign_msg"] = orign_msg;
+
+                ServerInfo Server = GlobalVariable.Instance().InnodepServer;
+                String uri = $"http://{Server.IP}:{Server.Port}/evt-rly/api/v1/event/cross_stop_lane";
+
+                // 인증 토큰 생성
+                SHA256Managed sha256Managed = new SHA256Managed();
+                string str = $"CROSS_STOP_LANE_EVENT:{((DateTimeOffset)detectInfo.DetectTime).ToUnixTimeSeconds()}:********";
+                byte[] encryptBytes = sha256Managed.ComputeHash(Encoding.UTF8.GetBytes(str));
+                string token = Convert.ToBase64String(encryptBytes);
+
+                var httpWebRequest = (HttpWebRequest)WebRequest.Create(uri);
+                httpWebRequest.ContentType = "application/json";
+                httpWebRequest.Method = "POST";
+                httpWebRequest.Headers.Add("X-Access-Token", token);
+                httpWebRequest.Headers.Add("Character-Encoding", "utf-8");
+                httpWebRequest.Timeout = 5000;
+
+                using (var streamWriter = new StreamWriter(httpWebRequest.GetRequestStream()))
+                {
+                    string json_str = SendMsg.ToString();
+                    streamWriter.Write(json_str);
+                }
+
+                var httpResponse = (HttpWebResponse)httpWebRequest.GetResponse();
+
+                using (Stream dataStream = httpResponse.GetResponseStream())
+                using (StreamReader reader = new StreamReader(dataStream))
+                {
+                    string msg = reader.ReadToEnd();
+                    LogFile.WriteLog($"[{SiteID}] SendInnodepServerData Status Code : {(int)httpResponse.StatusCode} Time : {detectInfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss.fff")}, CarNum : {detectInfo.LPRResult.CarNum}\n(Response)\n{msg}");
+                }
+
+                httpResponse.Close();
+                httpResponse.Dispose();
             }
+            catch(Exception ex)
+            {
+                LogFile.WriteLog($"[{SiteID}] SendInnodepServerData Error : {ex.Message}\n(Stack Trace)\n{ex.StackTrace}");
+            }
+            
         }
 
         //==============================================================================
@@ -1415,15 +1440,18 @@ namespace SCWSvr.Model
             else
                 return;
 
+            if (!GlobalVariable.Instance().IsAuroraEmergencyBellRunTime())
+                return;
+
             var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_StopLineNotComply);
 
             if (result.IsSuccess)
             {
-                LogFile.WriteLog("PlayAuroraSound_StopLineNotComply Send Sucess");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_StopLineNotComply Send Sucess");
             }
             else
             {
-                LogFile.WriteLog($"PlayAuroraSound_StopLineNotComply Send Failed\n(Message)\n{result.Ex.Message}");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_StopLineNotComply Send Failed\n(Message)\n{result.Ex.Message}");
             }
         }
 
@@ -1438,15 +1466,18 @@ namespace SCWSvr.Model
             else
                 return;
 
+            if (!GlobalVariable.Instance().IsAuroraEmergencyBellRunTime())
+                return;
+
             var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_StopLineComply);
 
             if (result.IsSuccess)
             {
-                LogFile.WriteLog("PlayAuroraSound_StopLineComply Send Sucess");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_StopLineComply Send Sucess");
             }
             else
             {
-                LogFile.WriteLog($"PlayAuroraSound_StopLineComply Send Failed\n(Message)\n{result.Ex.Message}");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_StopLineComply Send Failed\n(Message)\n{result.Ex.Message}");
             }
         }
 
@@ -1460,15 +1491,18 @@ namespace SCWSvr.Model
             else
                 return;
 
+            if (!GlobalVariable.Instance().IsAuroraEmergencyBellRunTime())
+                return;
+
             var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_StopLineNoCar);
 
             if (result.IsSuccess)
             {
-                LogFile.WriteLog("PlayAuroraSound_StopLineNoCar Send Sucess");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_StopLineNoCar Send Sucess");
             }
             else
             {
-                LogFile.WriteLog($"PlayAuroraSound_StopLineNoCar Send Failed\n(Message)\n{result.Ex.Message}");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_StopLineNoCar Send Failed\n(Message)\n{result.Ex.Message}");
             }
         }
 
@@ -1480,6 +1514,9 @@ namespace SCWSvr.Model
             if (IsAfterChangeSig_DetectBicycle)
                 IsAfterChangeSig_DetectBicycle = false;
             else
+                return;
+
+            if (!GlobalVariable.Instance().IsAuroraEmergencyBellRunTime())
                 return;
 
             DateTime n = DateTime.Now;
@@ -1498,11 +1535,11 @@ namespace SCWSvr.Model
 
             if (result.IsSuccess)
             {
-                LogFile.WriteLog("PlayAuroraSound_DetectBicycle Send Sucess");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_DetectBicycle Send Sucess");
             }
             else
             {
-                LogFile.WriteLog($"PlayAuroraSound_DetectBicycle Send Failed\n(Message)\n{result.Ex.Message}");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_DetectBicycle Send Failed\n(Message)\n{result.Ex.Message}");
             }
         }
 
@@ -1516,15 +1553,18 @@ namespace SCWSvr.Model
             else
                 return;
 
+            if (!GlobalVariable.Instance().IsAuroraEmergencyBellRunTime())
+                return;
+
             var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_SigRed);
 
             if (result.IsSuccess)
             {
-                LogFile.WriteLog("PlayAuroraSound_SigRed Send Sucess");
+                LogFile.WriteLog($"[{SiteID}] layAuroraSound_SigRed Send Sucess");
             }
             else
             {
-                LogFile.WriteLog($"PlayAuroraSound_SigRed Send Failed\n(Message)\n{result.Ex.Message}");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_SigRed Send Failed\n(Message)\n{result.Ex.Message}");
             }
         }
 
@@ -1538,15 +1578,19 @@ namespace SCWSvr.Model
             else
                 return;
 
-            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_DetectJaywalk);
+            if (!GlobalVariable.Instance().IsAuroraEmergencyBellRunTime())
+                return;
+
+            // 원래 무단횡단 멘트가 있었으나 신호변경멘트와 동일하게 표출
+            var result = GlobalVariable.Instance().AuroraEmergencyServerLib.PlaySoundNum(AuroraBellPhoneNum, GlobalVariable.Instance().SoundNum_SigRed);
 
             if (result.IsSuccess)
             {
-                LogFile.WriteLog("PlayAuroraSound_DetectJaywalk Send Sucess");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_DetectJaywalk Send Sucess");
             }
             else
             {
-                LogFile.WriteLog($"PlayAuroraSound_DetectJaywalk Send Failed\n(Message)\n{result.Ex.Message}");
+                LogFile.WriteLog($"[{SiteID}] PlayAuroraSound_DetectJaywalk Send Failed\n(Message)\n{result.Ex.Message}");
             }
         }
 
