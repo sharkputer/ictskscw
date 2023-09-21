@@ -239,6 +239,8 @@ namespace SCWSvr
         public string SoundNum_DetectBicycle { get; set; }
         public string SoundNum_SigRed { get; set; }
         public string SoundNum_DetectJaywalk { get; set; }
+        public TimeSpan AuroraEmergencyBell_StartTime { get; set; }
+        public TimeSpan AuroraEmergencyBell_EndTime { get; set; }
 
         //==============================================================================
         // [2020-11-29, By Pointor] - LPR Manager
@@ -610,6 +612,12 @@ namespace SCWSvr
             SoundNum_DetectBicycle = (AppConfiguration.GetAppConfig("SoundNum_DetectBicycle") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_DetectBicycle"));
             SoundNum_SigRed = (AppConfiguration.GetAppConfig("SoundNum_SigRed") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_SigRed"));
             SoundNum_DetectJaywalk = (AppConfiguration.GetAppConfig("SoundNum_DetectJaywalk") == null ? "0" : AppConfiguration.GetAppConfig("SoundNum_DetectJaywalk"));
+
+            string StartTime = (AppConfiguration.GetAppConfig("AuroraEmergencyBell_StartTime") == null ? "0700" : AppConfiguration.GetAppConfig("AuroraEmergencyBell_StartTime"));
+            string EndTime = (AppConfiguration.GetAppConfig("AuroraEmergencyBell_EndTime") == null ? "2000" : AppConfiguration.GetAppConfig("AuroraEmergencyBell_EndTime"));
+
+            AuroraEmergencyBell_StartTime = new TimeSpan(int.Parse(StartTime.Substring(0, 2)), int.Parse(StartTime.Substring(2, 2)), 0);
+            AuroraEmergencyBell_EndTime = new TimeSpan(int.Parse(EndTime.Substring(0, 2)), int.Parse(EndTime.Substring(2, 2)), 0);
         }
 
         public void LoadClientInfo()
@@ -1213,6 +1221,41 @@ namespace SCWSvr
             }
 
             return url;
+        }
+
+        public bool IsAuroraEmergencyBellRunTime()
+        {
+            bool ret = false;
+
+            TimeSpan NowTime = DateTime.Now.TimeOfDay;
+
+            if (TimeSpan.Compare(AuroraEmergencyBell_StartTime, AuroraEmergencyBell_EndTime) == 1) // 시작 시간이 종료 시간보다 나중일 경우
+            {
+                if ((TimeSpan.Compare(AuroraEmergencyBell_StartTime, NowTime) <= 0) ||
+                    (TimeSpan.Compare(AuroraEmergencyBell_EndTime, NowTime) > 0)) // 시작 시간보다 길거나, 종료 시간보다 짧을 경우
+                {
+                    ret = true;
+                }
+                else
+                {
+                    ret = false;
+                }
+            }
+            else // 종료 시간이 시작 시간보다 나중일 경우, 같을 경우
+            {
+                if ((TimeSpan.Compare(AuroraEmergencyBell_StartTime, NowTime) <= 0) &&
+                    (TimeSpan.Compare(AuroraEmergencyBell_EndTime, NowTime) > 0)) // 시작 시간보다 길면서, 종료 시간보다 짧을 경우
+                {
+                    ret = true;
+                }
+                else
+                {
+                    ret = false;
+                }
+            }
+
+            return ret;
+
         }
         #endregion
     }
