@@ -5,6 +5,7 @@ using log4net;
 using MySql.Data.MySqlClient;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using OpenCvSharp;
 using SCWSvr.LPR;
 using SCWSvr.Model;
 using System;
@@ -227,6 +228,7 @@ namespace SCWSvr
         public bool IsUseFailover { get; set; }
         public double FailoverSavePercent { get; set; }
         public bool IsConnectUpload { get; set; } = false;
+        public bool IsDetectImageBlurSendLED { get; set; } = false;
 
         public bool IsSendInnodepServer { get; set; }
         public ServerInfo InnodepServer { get; set; }
@@ -552,6 +554,8 @@ namespace SCWSvr
 
             IsUseFailover = bool.Parse((AppConfiguration.GetAppConfig("IsUseFailover") == null ? "false" : AppConfiguration.GetAppConfig("IsUseFailover")));
             FailoverSavePercent = double.Parse((AppConfiguration.GetAppConfig("FailoverSaveDataDrivePercent") == null ? "0.8" : AppConfiguration.GetAppConfig("FailoverSaveDataDrivePercent")));
+            IsDetectImageBlurSendLED = bool.Parse((AppConfiguration.GetAppConfig("IsDetectImageBlurSendLED") == null ? "false" : AppConfiguration.GetAppConfig("IsDetectImageBlurSendLED")));
+
 
             // 최대치 조정
             FailoverSavePercent = FailoverSavePercent >= 0.8 ? 0.8 : FailoverSavePercent;
@@ -990,6 +994,7 @@ namespace SCWSvr
                 s.DeviceList.Add(dev);
 
                 SaveSiteData();
+
             }
         }
 
@@ -1256,6 +1261,44 @@ namespace SCWSvr
 
             return ret;
 
+        }
+
+        public static byte[] BlurDetectCar(string path)
+        {
+            // 하단 1/3 모자이크 처리
+
+            Mat mat = new Mat(path);
+            int blur_height = mat.Height / 3 * 2;
+
+            Mat mat_blur = mat.SubMat(blur_height, mat.Height, 0, mat.Width);
+            Cv2.Blur(mat_blur, mat_blur, new Size(50, 50));
+            OverlayImage(mat, mat_blur, 0, blur_height, mat.Width, mat.Height);
+
+            byte[] ret = mat.ToBytes();
+
+            mat.Dispose();
+
+            return ret;
+        }
+
+        public static void OverlayImage(Mat BaseImage, Mat OverlayImage, int x, int y, int width, int height)
+        {
+            for (int i = 0; i < BaseImage.Rows; i++)
+            {
+                for (int j = 0; j < BaseImage.Cols; j++)
+                {
+                    if ((i >= y &&
+                        i < (y + height)) &&
+                        (j >= x &&
+                        j < (x + width)))
+                    {
+                        var Matvec3b = OverlayImage.At<Vec3b>(i - y, j - x);
+                        BaseImage.Set<Vec3b>(i, j, Matvec3b);
+                    }
+
+
+                }
+            }
         }
         #endregion
     }
