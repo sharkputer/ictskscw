@@ -62,7 +62,7 @@ namespace SCWSvr.Model
             CarBoundary = null;
             LPRResult = null;
 
-            IsChange = false;
+            IsChange = true;
             IsIntrudeCar = false;
             IsUploadData = false;
         }
