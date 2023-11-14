@@ -868,6 +868,12 @@ namespace SCWSvr.Model
                             Task t3 = Task.Run(() => SendInnodepServerData(detectInfo));
                         }
 
+                        // Send TP
+                        if (GlobalVariable.Instance().IsSendTP)
+                        {
+                            Task.Run(() => SendTPServerData(detectInfo));
+                        }
+
                         Task.Run(() => PlayAuroraSound_StopLineNotComply());
                     }
 
@@ -1140,6 +1146,45 @@ namespace SCWSvr.Model
                 LogFile.WriteLog($"[{SiteID}] SendInnodepServerData Error : {ex.Message}\n(Stack Trace)\n{ex.StackTrace}");
             }
             
+        }
+
+        public async Task SendTPServerData(DetectInfo detectInfo)
+        {
+            try
+            {
+                string url = "";
+
+                JObject json = new JObject();
+
+                json["CAM_IP"] = GetDetectCamInfo().IP.ToString();
+                json["CAR_NUM"] = detectInfo.LPRResult.CarNum;
+                json["TIME"] = detectInfo.DetectTime.ToString("yyyyMMddHHmmss");
+
+                int MinAreaId = GlobalVariable.Instance().GetMinAreaIdFromSameDeviceId(detectInfo.LaneID).ToInt();
+
+                if (MinAreaId != 0)
+                {
+                    json["LANE_NO"] = $"{detectInfo.LaneID - MinAreaId + 1}";
+                }
+
+                Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
+                json["IMAGE"] = Convert.ToBase64String(imgData);
+
+                ResponseData res = RequestPost(url, json);
+
+                if (res.IsSuccess)
+                {
+                    LogFile.WriteLog($"[{SiteID}] SendTPServerData Success CAR_NUM : {detectInfo.LPRResult.CarNum}, Lane_NO : {detectInfo.LaneID - MinAreaId + 1}");
+                }
+                else
+                {
+                    LogFile.WriteLog($"[{SiteID}] SendTPServerData Failed CAR_NUM : {detectInfo.LPRResult.CarNum}, Lane_NO : {detectInfo.LaneID - MinAreaId + 1}, Ex : {res.Ex.Message}");
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFile.WriteLog($"[{SiteID}] SendTPServerData Error : {ex.Message}\n(Stack Trace)\n{ex.StackTrace}");
+            }
         }
 
         //==============================================================================
