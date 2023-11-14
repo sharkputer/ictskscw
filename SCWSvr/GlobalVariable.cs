@@ -219,6 +219,9 @@ namespace SCWSvr
 
         public ServerInfo IctSkAIModule { set; get; }
         public ClientInfo ClientInfo { set; get; }
+
+        public bool IsSendTP { get; set; }
+        public ServerInfo TPServer { get; set; }
         public ServerInfo ImageServer { get; set; }
         public int WebServerPort { set; get; }
 
@@ -770,6 +773,13 @@ namespace SCWSvr
                 AuroraEmergencyServerLib = new AuroraEmergencyBellLib();
                 AuroraEmergencyServerLib.ServerIP = AuroraEmergencyServer.IP;
                 AuroraEmergencyServerLib.ServerPort = AuroraEmergencyServer.Port;
+            }
+
+            IsSendTP = bool.Parse(AppConfiguration.GetAppConfig("IsSendTP") == null ? "false" : AppConfiguration.GetAppConfig("IsSendTP"));
+            if (IsSendTP)
+            {
+                string TPServerId = (AppConfiguration.GetAppConfig("TPServer") == null ? "40" : AppConfiguration.GetAppConfig("TPServer"));
+                TPServer = GetServerInfo(TPServerId);
             }
         }
 
