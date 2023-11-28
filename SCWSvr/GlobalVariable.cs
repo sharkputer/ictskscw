@@ -256,18 +256,26 @@ namespace SCWSvr
 
         public void Init()
         {
+            log.Info("Init!!");
+
             PathInfo.DBBackup.ConfirmInit();
 
+            log.Info("DB Info Load");
             DBInfo.LoadDBInfo();
 
+            log.Info("Load Web Server"); 
             LoadInitWebServerInfo();
 
+            log.Info("Load Web Server");
             LPREngine = new LPRManager();
 
+            log.Info("Load Web Server");
             LoadSCWSiteInfo();
 
+            log.Info("Load Web Server");
             LoadClientInfo();
 
+            log.Info("Load Web Server");
             LoadAuthInfo();
 
             LoadServerInfo();
@@ -1168,6 +1176,7 @@ namespace SCWSvr
             switch (cd)
             {
                 // Truen
+                case "001":
                 case "003":
                     {
                         if (IsMain)
@@ -1199,13 +1208,14 @@ namespace SCWSvr
             return url;
         }
 
-        public static string GetSnapshotUrl(string ip, int port, string cd)
+        public static string GetSnapshotUrl(string ip, int port, string cd, string id, string pwd)
         {
             string url = "";
 
             switch (cd)
             {
                 // Truen
+                case "001":
                 case "003":
                     {
                         url = $"http://{ip}/capture/ch1.jpg";

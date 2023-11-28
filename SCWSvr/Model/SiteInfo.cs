@@ -454,7 +454,7 @@ namespace SCWSvr.Model
 
 
             // Default
-            String strUri = GlobalVariable.GetSnapshotUrl(camInfo.IP, camInfo.Port, camInfo.Maker);
+            String strUri = GlobalVariable.GetSnapshotUrl(camInfo.IP, camInfo.Port, camInfo.Maker, camInfo.UserID, camInfo.UserPwd);
 
 
 
