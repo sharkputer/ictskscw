@@ -476,7 +476,6 @@ namespace SCWProxy.ViewModel
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/floor_light(.*)$"), ReqGroundLight);
 
             WebServer.Start();
-
         }
 
         public void DestroyWebServer()
