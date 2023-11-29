@@ -280,8 +280,9 @@ namespace SCWProxy.Model
             GlobalVariable.Instance.ExecuteQuery(Query);
         }
 
+        bool IsNeedSendLedExtend = true;
 
-        public async Task SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime)
+        public async Task SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime, bool IsSendScw= true)
         {
 
             if (color == SignalColor.Signal_Red)
@@ -296,10 +297,13 @@ namespace SCWProxy.Model
                 extend_selection = 0;
                 extend_time = 0;
 
-                if (SigColor != color) 
-                    GetLEDList().ForEach((e) => {
-                        Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                if (SigColor != color)
+                {
+                    GetLEDList().ForEach((e) =>
+                    {
+                        Task.Run(() => SendLED_Basicboard(e.Item1, e.Item2));
                     });
+                }
             }
             else if (color == SignalColor.Signal_Green)
             {
@@ -308,13 +312,31 @@ namespace SCWProxy.Model
                 IsFlash = isflash ? "O" : "X";
 
                 if (SigColor != color)
-                    GetLEDList().ForEach((e) => {
+                {
+                    LogFile.WriteLog($"전광판에 문구를 변경합니다.");
+
+                    GetLEDList().ForEach((e) =>
+                    {
                         Task.Run(() => SendLED_CarStop(e.Item1, e.Item2));
                     });
+
+                    // 연장시 LED로 전송하기 위한 플래그
+                    IsNeedSendLedExtend = true;
+                }
 
                 //IsExtend = isextend ? "O" : "X";
                 if (isextend)
                 {
+                    if(IsNeedSendLedExtend)
+                    {
+                        GetLEDList().ForEach((e) =>
+                        {
+                            Task.Run(() => SendLED_Extend(e.Item1, e.Item2));
+                        });
+
+                        IsNeedSendLedExtend = false;
+                    }
+
                     IsExtend = "O";
                     RemainingTime = "";
                     ExtendTime = $"{remainingtime.ToString()}초";
@@ -327,11 +349,11 @@ namespace SCWProxy.Model
                 }
             }
 
-            if (SigColor != color)
+            if (SigColor != color && IsSendScw)
             {
                 // SCWSrv에 데이터 전달
                 String data = MakeSignalData(color);
-                SendSCWSrv(data);
+                Task.Run(() => SendSCWSrv(data));
             }
 
             LogFile.WriteLog($"SiteID : {SiteID}, SigColor : {(color == SignalColor.Signal_Red ? "Red" : "Green")}, RemainingTime : {RemainingTime}, IsFlash : {IsFlash}, IsExtend : {IsExtend}", "Sock_OnReceive");
@@ -344,7 +366,7 @@ namespace SCWProxy.Model
             String strSendData = MakeSignalData(color, isflash, isextend, remainingtime);
 
             // 신호 연장 인식 서버에 데이터 전달
-            SendExtendDetectServer(strSendData);
+            Task.Run(() => SendExtendDetectServer(strSendData));
         }
 
         public async Task SendSCWSrv(string strSendData)
@@ -444,27 +466,40 @@ namespace SCWProxy.Model
         DateTime SendExtendDetectSvrTime = DateTime.Now;
         int SendExtendDetectSvrTimeWaitSec = 50;
 
+        DispatcherTimer SendSerialTimer = new DispatcherTimer();
+
+        // '031'용 접속 유지용 타이머 
+        DispatcherTimer KeepAliveTimer = new DispatcherTimer();
+
         bool IsExtendDevice = false;
 
         //한 패킷에 전체 데이터를 보내지 않을 경우가 대다수이므로 전에 패킷을 저장 (hex 문자열 형태)
         // EX) 0A7E
         byte[] RecvPrvData = null;
+        int nPrvDataLen = 0;
+
+        // Tmp IP 
+        string DevLightProxyIP = "";
 
         public void ConnectDev()
         {
             foreach(DeviceInfo dev in DeviceList)
             {
                 // 신호제어기/신호연계모듈은 별도로 접속한다.
-                if (dev.DevType == "027" || dev.DevType == "028")
+                // 027 - 신호제어기(소켓방식)
+                // 028 - B1이미지 
+                // 031 - 서경산업
+                if (dev.DevType == "027" || dev.DevType == "028" || dev.DevType == "031")
                 {
                     DisconnectDev();
+
+                    DevLightProxyIP = dev.IP;
 
                     SignalSocket = new AsyncClientSock(dev.IP, Convert.ToInt32(dev.Port));
                     SignalSocket.OnDisconnect += Sock_OnDisconnect;
                     SignalSocket.OnConnect += Sock_OnConnect;
                     SignalSocket.OnReceive += Sock_OnReceive;
                     SignalSocket.OnSend += Sock_OnSend;
-
 
                     SignalSocket.Connect(true);
 
@@ -481,8 +516,12 @@ namespace SCWProxy.Model
                         SendExtendDetectSvrTimer.Tick += SendExtendDetectSvrTimer_Tick;
                         SendExtendDetectSvrTimer.Start();
                     }
-
-
+                    else if(dev.DevType == "031")
+                    {
+                        KeepAliveTimer.Interval = TimeSpan.FromSeconds(60);
+                        KeepAliveTimer.Tick += KeepAliveTimer_Tick;
+                        KeepAliveTimer.Start();
+                    }
 
                     CurSelDevice = dev;
                     break;
@@ -493,6 +532,34 @@ namespace SCWProxy.Model
                     InitSerialPort();
                     OpenSerialPort();
                 }
+            }
+        }
+
+
+        // CheckSum
+        private static byte CalculateXorChecksum(params byte[] bytes)
+        {
+            byte checksum = bytes[0];
+
+            for (int i = 1; i < bytes.Length; i++)
+                checksum ^= bytes[i];
+
+            return checksum;
+        }
+
+        private void KeepAliveTimer_Tick(object sender, EventArgs e)
+        {
+            SendKeepAliveData();
+        }
+
+        private void SendKeepAliveData()
+        { 
+            if(SignalSocket != null &&
+                SignalSocket.Connected)
+            {
+                byte[] statusRequest = new byte[] { 0xA0, 0x01, 0x01, CalculateXorChecksum(0xA0, 0x01, 0x01), 0xAF };
+
+                SignalSocket.SendData(statusRequest, statusRequest.Length);
             }
         }
 
@@ -514,10 +581,14 @@ namespace SCWProxy.Model
         {
             try
             {
-                DevSerial.Open();
                 DevSerial.DataReceived += DevSerial_DataReceived;
 
-                ProcDevSerial_DataSend();
+                DevSerial.Open();
+
+                //ProcDevSerial_DataSend();
+                SendSerialTimer.Interval = TimeSpan.FromMilliseconds(GlobalVariable.Instance.SendSerialIntervalMs);
+                SendSerialTimer.Tick += SendSerialTimer_Tick;
+                SendSerialTimer.Start();
             }
             catch(Exception ex)
             {
@@ -536,7 +607,10 @@ namespace SCWProxy.Model
 
         }
 
-        
+        private void SendSerialTimer_Tick(object sender, EventArgs e)
+        {
+            ProcDevSerial_DataSend();
+        }
 
         private void DevSerial_DataReceived(object sender, SerialDataReceivedEventArgs e)
         {
@@ -553,10 +627,10 @@ namespace SCWProxy.Model
                 byte[] RecvData;
                 if (RecvPrvData != null)
                 {
-                    RecvData = new byte[RecvPrvData.Length + nLen];
-
-                    Buffer.BlockCopy(RecvPrvData, 0, RecvData, 0, RecvPrvData.Length);
-                    Buffer.BlockCopy(receiveData, 0, RecvData, RecvPrvData.Length, nLen);
+                    RecvData = new byte[nPrvDataLen + nLen];
+                    System.Diagnostics.Debug.WriteLine("nPrvDataLen = " + nPrvDataLen);
+                    Buffer.BlockCopy(RecvPrvData, 0, RecvData, 0, nPrvDataLen);
+                    Buffer.BlockCopy(receiveData, 0, RecvData, nPrvDataLen, nLen);
                 }
                 else
                 {
@@ -572,49 +646,53 @@ namespace SCWProxy.Model
 
 
                 // 한국 전기 교통 신호제어기 처리
-
                 if (IsExtendDevice)
                 {
                     pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
-                    if (pos != -1)
+
+                    if (pos != -1 && (pos + 10) <= RecvData.Length)
                     {
-                        if ((pos + 11) <= RecvData.Length)
+                        byte[] RealData = new byte[10];
+                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 10);
+
+                        SignalColor color = RealData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
+                        bool isflash = RealData[7] == 0x10 ? true : false;
+                        bool isextend = RealData[8] == 0x10 ? true : false;
+                        int remainingtime = RealData[6];
+
+                        if (color != SigColor ||
+                            isflash != prvisflash ||
+                            isextend != prvisextend ||
+                            remainingtime != prvremainingtime)
                         {
-                            byte[] RealData = new byte[11];
-                            Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
-
-                            // 비원 이미지 처리
-                            SignalColor color = RealData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
-                            bool isflash = RealData[7] == 0x10 ? true : false;
-                            bool isextend = RealData[8] == 0x10 ? true : false;
-                            int remainingtime = RealData[6];
-
-                            if (color != SigColor ||
-                                isflash != prvisflash ||
-                                isextend != prvisextend ||
-                                remainingtime != prvremainingtime)
-                            {
-                                SignalChange(color, isflash, isextend, remainingtime);
-                            }
-
-
-                            if (GlobalVariable.Instance.Logging_IsShowSerialRecv)
-                            {
-                                string str = "";
-                                for (int i = 0; i < RealData.Length; i++)
-                                {
-                                    str += string.Format("{0:x2} ", RealData[i]);
-                                }
-
-                                Console.WriteLine($"Send : {str}");
-
-                                
-                            }
-
-                            RecvPrvData = null;
-                            return;
+                            SignalChange(color, isflash, isextend, remainingtime, false);
                         }
+
+                        if (GlobalVariable.Instance.Logging_IsShowSerialRecv)
+                        {
+                            string str = "";
+                            for (int i = 0; i < RealData.Length; i++)
+                            {
+                                str += string.Format("{0:x2} ", RealData[i]);
+                            }
+                            Console.WriteLine($"Recv : {str}");
+                        }
+
+                        RecvPrvData = null;
+                        return;
                     }
+                    else 
+                    {
+                        if(RecvPrvData == null)
+                        {
+                            RecvPrvData = new byte[1024];
+                            nPrvDataLen = 0;
+                        }
+
+                        Buffer.BlockCopy(RecvData,0, RecvPrvData, nPrvDataLen, RecvData.Length);
+                        nPrvDataLen += RecvData.Length;
+                    }
+
                 }
             }
             catch(Exception ex)
@@ -630,82 +708,75 @@ namespace SCWProxy.Model
 
         private void ProcDevSerial_DataSend()
         {
-            Task.Run(() =>
-            {
-                while (DevSerial.IsOpen)
+           if (DevSerial.IsOpen)
+           {
+                try
                 {
-                    try
+                    byte[] Send_Data = new byte[11];
+
+                    Send_Data[0] = 0x7E;
+                    Send_Data[1] = 0x7E;
+                    Send_Data[2] = 8;
+                    Send_Data[3] = 0x01;
+                    Send_Data[4] = 0x11;
+
+                    if (GlobalVariable.Instance.ManualSend_IsActivate)
                     {
-                        byte[] Send_Data = new byte[11];
 
-                        Send_Data[0] = 0x7E;
-                        Send_Data[1] = 0x7E;
-                        Send_Data[2] = 8;
-                        Send_Data[3] = 0x01;
-                        Send_Data[4] = 0x11;
-
-                        if (GlobalVariable.Instance.ManualSend_IsActivate)
+                        Send_Data[5] = (byte)(GlobalVariable.Instance.ManualSend_ExtendTime == 0 ? 0x00 : 0x10);
+                    }
+                    else
+                    {
+                        if (extend_selection == 0)
                         {
-
-                            Send_Data[5] = (byte)(GlobalVariable.Instance.ManualSend_ExtendTime == 0 ? 0x00 : 0x10);
+                            Send_Data[5] = 0x00;
                         }
-                        else
+                        else if (extend_selection == 1)
                         {
-                            if (extend_selection == 0)
-                            {
-                                Send_Data[5] = 0x00;
-                            }
-                            else if (extend_selection == 1)
-                            {
-                                Send_Data[5] = 0x10;
-                            }
-                        }
-
-
-                        Send_Data[6] = GlobalVariable.Instance.ManualSend_IsActivate ? (byte)GlobalVariable.Instance.ManualSend_ExtendTime : (byte)extend_time;
-
-                        Send_Data[7] = 0x11;
-                        Send_Data[8] = 0x00; //에러코드
-
-                        byte LRC = 0x00;
-
-                        for (int i = 2; i < 9; i++)
-                        {
-                            LRC ^= Send_Data[i];
-                        }
-
-
-                        Send_Data[9] = LRC;
-
-                        Send_Data[10] = 0x7F;
-
-                        DevSerial.Write(Send_Data, 0, Send_Data.Length);
-
-                        if (GlobalVariable.Instance.Logging_IsShowSerialSend)
-                        {
-                            string str = "";
-                            for (int i = 0; i < Send_Data.Length; i++)
-                            {
-                                str += string.Format("{0:x2} ", Send_Data[i]);
-                            }
-
-                            Console.WriteLine($"Recv : {str}");
+                            Send_Data[5] = 0x10;
                         }
                     }
-                    catch(Exception ex)
+
+
+                    Send_Data[6] = GlobalVariable.Instance.ManualSend_IsActivate ? (byte)GlobalVariable.Instance.ManualSend_ExtendTime : (byte)extend_time;
+
+                    Send_Data[7] = 0x11;
+                    Send_Data[8] = 0x00; //에러코드
+
+                    byte LRC = 0x00;
+
+                    for (int i = 2; i < 9; i++)
                     {
-                        string msg = $"ProcDevSerial_DataSend Error\n(Msg)\n{ex.Message}";
-                        if (GlobalVariable.Instance.Logging_IsShowSerialSend)
-                            Console.WriteLine(msg);
-                        msg += $"\n(StackTrace)\n{ex.StackTrace}";
-                        LogFile.WriteLog(msg);
+                        LRC ^= Send_Data[i];
                     }
-                    finally
+
+
+                    Send_Data[9] = LRC;
+
+                    Send_Data[10] = 0x7F;
+
+                    DevSerial.Write(Send_Data, 0, Send_Data.Length);
+
+                    if (GlobalVariable.Instance.Logging_IsShowSerialSend)
                     {
-                        Task.Delay(TimeSpan.FromMilliseconds(GlobalVariable.Instance.SendSerialIntervalMs));
+                        string str = "";
+                        for (int i = 0; i < Send_Data.Length; i++)
+                        {
+                            str += string.Format("{0:x2} ", Send_Data[i]);
+                        }
+
+                        Console.WriteLine($"Send : {str}");
                     }
                 }
-            });
+                catch(Exception ex)
+                {
+                    string msg = $"ProcDevSerial_DataSend Error\n(Msg)\n{ex.Message}";
+                    if (GlobalVariable.Instance.Logging_IsShowSerialSend)
+                        Console.WriteLine(msg);
+                    msg += $"\n(StackTrace)\n{ex.StackTrace}";
+                    LogFile.WriteLog(msg);
+                }
+            }
         }
 
         #endregion
@@ -754,13 +825,12 @@ namespace SCWProxy.Model
                 }
 
                 string hexstr = BitConverter.ToString(RecvData).Replace("-", " ");
-                System.Diagnostics.Debug.WriteLine("Recv Data =>" + hexstr);
+                System.Diagnostics.Debug.WriteLine("Recv Data =>" + hexstr + $" [{this.DevLightProxyIP}]");
 
 
                 int pos = 0;
 
                 // 비원 이미지 처리
-
                 while (true)
                 {
                     pos = BytePatternSearch(RecvData, new byte[5] { 0x54, 0x53, 0x30, 0x31, 0x3D }); // TS01=
@@ -830,17 +900,26 @@ namespace SCWProxy.Model
                     if ((pos + 15) <= RecvData.Length)
                     {
                         byte[] RealData = new byte[15];
-                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 15);                                           
-                        
-                        if (RealData[3] == 0x01)
-                        {
-                            // 적색
-                            SignalChange(SignalColor.Signal_Red);                            
-                        }
-                        else if (RealData[3] == 0x08)
+                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 15);
+
+                        Byte signalStatus = RealData[3];
+
+                        System.Diagnostics.Debug.WriteLine($"Signal Byte => {signalStatus}");
+
+                        bool CT1Signal = (signalStatus & 0x01) == 1;
+                        bool CT2Signal = ((signalStatus >> 1) & 0x01) == 1;
+                        bool CT3Signal = ((signalStatus >> 2) & 0x01) == 1;
+                        bool CT4Signal = ((signalStatus >> 3) & 0x01) == 1;
+
+                        if (CT1Signal)
                         {
                             // 녹색
                             SignalChange(SignalColor.Signal_Green);                            
+                        }
+                        else
+                        {
+                            // 적색
+                            SignalChange(SignalColor.Signal_Red);                            
                         }
 
                         RecvPrvData = null;
@@ -850,7 +929,6 @@ namespace SCWProxy.Model
 
 
                 // 한국 전기 교통 신호제어기 처리
-
                 if (IsExtendDevice)
                 {
                     pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
@@ -861,7 +939,6 @@ namespace SCWProxy.Model
                             byte[] RealData = new byte[11];
                             Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
 
-                            // 비원 이미지 처리
                             SignalColor color = RealData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
                             bool isflash = RealData[7] == 0x10 ? true : false;
                             bool isextend = RealData[8] == 0x10 ? true : false;
@@ -899,15 +976,18 @@ namespace SCWProxy.Model
             LogFile.WriteLog($"[{CurSelDevice.IP}:{CurSelDevice.Port}]의 접속에 {(connected ? "성공" : "실패")} 했습니다.");
 
 
-            if (connected && (CurSelDevice.DevType == "027" /*|| CurSelDevice.DevType == "028"*/)) 
+            if (connected && (CurSelDevice.DevType == "027" /*|| CurSelDevice.DevType == "028"*/))
             {
                 // 신호제어기 일때만 전송 타이머를 시작한다.
                 SendTimer.Interval = TimeSpan.FromMilliseconds(100);
                 SendTimer.Tick += SendTimer_Tick;
                 SendTimer.Start();
-
-                
             }
+            else if (connected && (CurSelDevice.DevType == "031" /*|| CurSelDevice.DevType == "028"*/))
+            {
+                SendKeepAliveData();
+            }
+
         }
 
         private void RecvTimer_Tick(object sender, EventArgs e)
@@ -1007,6 +1087,7 @@ namespace SCWProxy.Model
 
         public void DisconnectDev()
         {
+            KeepAliveTimer.Stop();
             SendTimer.Stop();
             RecvTimer.Stop();
             SendExtendDetectSvrTimer.Stop();
@@ -1024,8 +1105,7 @@ namespace SCWProxy.Model
                 }
             }
             catch { return; }
-
-
+            
         }
 
         void ReconnectDev()
@@ -1199,7 +1279,7 @@ namespace SCWProxy.Model
                 isblink_list,
                 Adtronic.EffectOpen.MoveLeft,
                 Adtronic.EffectClose.MoveLeft,
-                Adtronic.EffectSpeed.Speed_3,
+                (Adtronic.EffectSpeed)effectspeed,
                 Adtronic.StayTime.Sec_3);
 
             LogFile.WriteLog($"SendLED_Basicboard IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
@@ -1233,6 +1313,18 @@ namespace SCWProxy.Model
                 isblink_list.Add(isblink);
             }
 
+            Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                Adtronic.Room.Room_1,
+                text,
+                textcolor,
+                bgcolor,
+                fontfamily,
+                isblink_list,
+                Adtronic.EffectOpen.MoveLeft,
+                Adtronic.EffectClose.MoveLeft,
+                (Adtronic.EffectSpeed)effectspeed,
+                Adtronic.StayTime.Sec_3);
+            /*
             Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
                 text,
                 textcolor,
@@ -1241,9 +1333,10 @@ namespace SCWProxy.Model
                 isblink_list,
                 Adtronic.EffectOpen.MoveLeft,
                 Adtronic.EffectClose.MoveLeft,
-                Adtronic.EffectSpeed.Speed_3,
+                (Adtronic.EffectSpeed)effectspeed,
                 Adtronic.StayTime.Sec_3);
-
+            */
+            
             LogFile.WriteLog($"SendLED_CarStop IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
         }
 
@@ -1276,7 +1369,8 @@ namespace SCWProxy.Model
                 isblink_list.Add(isblink);
             }
 
-            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+            Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                Adtronic.Room.Room_1,
                 text,
                 textcolor,
                 bgcolor,
@@ -1284,8 +1378,19 @@ namespace SCWProxy.Model
                 isblink_list,
                 Adtronic.EffectOpen.MoveLeft,
                 Adtronic.EffectClose.MoveLeft,
-                Adtronic.EffectSpeed.Speed_3,
+                (Adtronic.EffectSpeed)effectspeed,
                 Adtronic.StayTime.Sec_3);
+
+            //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+            //    text,
+            //    textcolor,
+            //    bgcolor,
+            //    fontfamily,
+            //    isblink_list,
+            //    Adtronic.EffectOpen.MoveLeft,
+            //    Adtronic.EffectClose.MoveLeft,
+            //    Adtronic.EffectSpeed.Speed_3,
+            //    Adtronic.StayTime.Sec_3);
 
             LogFile.WriteLog($"SendLED_Remaining IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
         }
@@ -1317,7 +1422,8 @@ namespace SCWProxy.Model
                 isblink_list.Add(isblink);
             }
 
-            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+            Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                Adtronic.Room.Room_1,
                 text,
                 textcolor,
                 bgcolor,
@@ -1325,8 +1431,19 @@ namespace SCWProxy.Model
                 isblink_list,
                 Adtronic.EffectOpen.MoveLeft,
                 Adtronic.EffectClose.MoveLeft,
-                Adtronic.EffectSpeed.Speed_3,
+                (Adtronic.EffectSpeed)effectspeed,
                 Adtronic.StayTime.Sec_3);
+
+            //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+            //    text,
+            //    textcolor,
+            //    bgcolor,
+            //    fontfamily,
+            //    isblink_list,
+            //    Adtronic.EffectOpen.MoveLeft,
+            //    Adtronic.EffectClose.MoveLeft,
+            //    Adtronic.EffectSpeed.Speed_3,
+            //    Adtronic.StayTime.Sec_3);
 
             LogFile.WriteLog($"SendLED_Extend IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
         }
