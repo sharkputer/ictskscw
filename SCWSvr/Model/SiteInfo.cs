@@ -454,7 +454,7 @@ namespace SCWSvr.Model
 
 
             // Default
-            String strUri = GlobalVariable.GetSnapshotUrl(camInfo.IP, camInfo.Port, camInfo.Maker);
+            String strUri = GlobalVariable.GetSnapshotUrl(camInfo.IP, camInfo.Port, camInfo.Maker, camInfo.UserID, camInfo.UserPwd);
 
 
 
@@ -1024,7 +1024,7 @@ namespace SCWSvr.Model
             JArray RoadArray = new JArray();
             JObject Road = new JObject();
 
-            Byte[] imgData = GlobalVariable.Instance().IsDetectImageBlurSendLED ? GlobalVariable.BlurDetectCar(detectInfo.LPRImageFilename) : File.ReadAllBytes(detectInfo.LPRImageFilename);
+            Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
             Road["Road_pic"] = Convert.ToBase64String(imgData);
             //Road["Road_text"] = Convert.ToBase64String(Encoding.Default.GetBytes(detectInfo.LPRResult.CarNum));
 
@@ -1203,8 +1203,6 @@ namespace SCWSvr.Model
                     // Event Update
                     isUpdate = true;
 
-                    LogFile.WriteLog($"[{SiteID}] IsIntrudeCar : {detectinfo.IsIntrudeCar}, EventID : {detectinfo.EventID}");
-
                     strQuery = string.Format("UPDATE tb_event_info SET START_DATE_TIME='{0}', END_DATE_TIME='{1}', ENF_STEP_CD='003', CAR_NUM='{2}' WHERE event_id = '{3}';",
                         detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss"),
                         detectinfo.DetectTime.ToString("yyyy-MM-dd HH:mm:ss"),
@@ -1215,9 +1213,6 @@ namespace SCWSvr.Model
                 {
                     // Event Insert
                     isUpdate = false;
-
-                    LogFile.WriteLog($"[{SiteID}] IsIntrudeCar : {detectinfo.IsIntrudeCar}, EventID : {detectinfo.EventID}");
-
 
                     strQuery = string.Format("INSERT INTO tb_event_info " +
                         "(EVENT_GUBUN_CD, EVENT_TYPE_ID, EVENT_NAME, DEVICE_ID, SITE_ID, REG_DATE_TIME, START_DATE_TIME, END_DATE_TIME, EVENT_STATUS_CD, FRAME_WIDTH, FRAME_HEIGHT, OBJECT_BOX_X, OBJECT_BOX_Y, OBJECT_BOX_WIDTH, OBJECT_BOX_HEIGHT, AREA_ID, ENF_STEP_CD, CAR_NUM, SIGUGUN_CD, DONG_CD, COMPANY_CD, USER_ID, INACCURACY_CD, ACCURACY_TYPE_CD, EVALUATION_ID) values " +

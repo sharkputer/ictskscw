@@ -68,9 +68,15 @@ namespace SCWSvr.Converter
                 case "026":
                     return "레이더";
                 case "027":
-                    return "신호제어기";
+                    return "신호제어기(TCP)";
                 case "028":
-                    return "신호연계모듈";
+                    return "신호연계모듈(B1)";
+                case "029":
+                    return "로라컨버터";
+                case "030":
+                    return "신호제어기(시리얼타입)";
+                case "031":
+                    return "신호연계모듈(서경산업)";
                 default:
                     return "unknown";                    
             }
