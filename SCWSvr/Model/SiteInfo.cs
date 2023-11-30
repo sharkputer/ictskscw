@@ -1152,7 +1152,7 @@ namespace SCWSvr.Model
         {
             try
             {
-                string url = "";
+                string url = $"http://{GlobalVariable.Instance().TPServer.IP}:{GlobalVariable.Instance().TPServer.Port}/smartwalk/stopLine.req";
 
                 JObject json = new JObject();
 
