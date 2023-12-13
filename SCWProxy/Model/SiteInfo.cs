@@ -470,6 +470,7 @@ namespace SCWProxy.Model
 
         // '031'용 접속 유지용 타이머 
         DispatcherTimer KeepAliveTimer = new DispatcherTimer();
+        bool IsSignalReversal = false;
 
         bool IsExtendDevice = false;
 
@@ -489,7 +490,7 @@ namespace SCWProxy.Model
                 // 027 - 신호제어기(소켓방식)
                 // 028 - B1이미지 
                 // 031 - 서경산업
-                if (dev.DevType == "027" || dev.DevType == "028" || dev.DevType == "031")
+                if (dev.DevType == "027" || dev.DevType == "028" || dev.DevType == "031" || dev.DevType == "032")
                 {
                     DisconnectDev();
 
@@ -518,6 +519,13 @@ namespace SCWProxy.Model
                     }
                     else if(dev.DevType == "031")
                     {
+                        KeepAliveTimer.Interval = TimeSpan.FromSeconds(60);
+                        KeepAliveTimer.Tick += KeepAliveTimer_Tick;
+                        KeepAliveTimer.Start();
+                    }
+                    else if (dev.DevType == "032")
+                    {
+                        IsSignalReversal = true;
                         KeepAliveTimer.Interval = TimeSpan.FromSeconds(60);
                         KeepAliveTimer.Tick += KeepAliveTimer_Tick;
                         KeepAliveTimer.Start();
@@ -914,12 +922,18 @@ namespace SCWProxy.Model
                         if (CT1Signal)
                         {
                             // 녹색
-                            SignalChange(SignalColor.Signal_Green);                            
+                            if (!IsSignalReversal)
+                                SignalChange(SignalColor.Signal_Green);
+                            else
+                                SignalChange(SignalColor.Signal_Red);
                         }
                         else
                         {
                             // 적색
-                            SignalChange(SignalColor.Signal_Red);                            
+                            if (!IsSignalReversal)
+                                SignalChange(SignalColor.Signal_Red);
+                            else
+                                SignalChange(SignalColor.Signal_Green);
                         }
 
                         RecvPrvData = null;
@@ -983,7 +997,7 @@ namespace SCWProxy.Model
                 SendTimer.Tick += SendTimer_Tick;
                 SendTimer.Start();
             }
-            else if (connected && (CurSelDevice.DevType == "031" /*|| CurSelDevice.DevType == "028"*/))
+            else if (connected && (CurSelDevice.DevType == "031" || CurSelDevice.DevType == "032"/*|| CurSelDevice.DevType == "028"*/))
             {
                 SendKeepAliveData();
             }
