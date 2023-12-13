@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.IO.Ports;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -224,7 +225,7 @@ namespace SCWProxy
 
             string SigIP = Setting.INI.GetValue("Sig", "IP") != "" ? Setting.INI.GetValue("Sig", "IP") : "127.0.0.1";
             int SigPort = Setting.INI.GetValue("Sig", "Port") != "" ? int.Parse(Setting.INI.GetValue("Sig", "Port")) : 4470;
-
+           
             string SCWIP = Setting.INI.GetValue("SCWSvr", "IP") != "" ? Setting.INI.GetValue("SCWSvr", "IP") : "127.0.0.1";
             int SCWPort = Setting.INI.GetValue("SCWSvr", "Port") != "" ? int.Parse(Setting.INI.GetValue("SCWSvr", "Port")) : 9081;
 

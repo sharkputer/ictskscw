@@ -199,7 +199,7 @@ namespace SCWSvr.Model
         {
 
             // 단속 횟수
-            DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, 5, GlobalVariable.GetINIFilename());
+            DetectProcNum = INIFileManager.GetIniInt("DetectProcNum", SiteID, 10, GlobalVariable.GetINIFilename());
             LogFile.WriteLog($" [{SiteID}] DetectProcNum = {DetectProcNum}");
 
             // 단속 간격 (초 단위)
@@ -1237,17 +1237,35 @@ namespace SCWSvr.Model
 
                 if (isUpdate)
                 {
-                    // Event Update
-                    if (!GlobalVariable.Instance().DBInfo.ExcuteNonQuery(strQuery))
+                    if (GlobalVariable.Instance().PlatformDBInfo != null)
                     {
-                        LogFile.WriteLog($"SaveDetectInfo Update Error\n(Query)\n{strQuery}");
-                        return;
+                        // Event Update
+                        if (!GlobalVariable.Instance().PlatformDBInfo.ExcuteNonQuery(strQuery))
+                        {
+                            LogFile.WriteLog($"SaveDetectInfo Update Error\n(Query)\n{strQuery}");
+                            return;
+                        }
                     }
+                    else
+                    {
+                        // Event Update
+                        if (!GlobalVariable.Instance().DBInfo.ExcuteNonQuery(strQuery))
+                        {
+                            LogFile.WriteLog($"SaveDetectInfo Update Error\n(Query)\n{strQuery}");
+                            return;
+                        }
+                    }
+                    
                 }
                 else
                 {
                     // Event Insert
-                    SqlData data = GlobalVariable.Instance().DBInfo.ExcuteQuery(strQuery);
+                    SqlData data = null;
+                    if (GlobalVariable.Instance().PlatformDBInfo != null)
+                        data = GlobalVariable.Instance().PlatformDBInfo.ExcuteQuery(strQuery);
+                    else
+                        data = GlobalVariable.Instance().DBInfo.ExcuteQuery(strQuery);
+
 
                     if (data.Data == null)
                     {
