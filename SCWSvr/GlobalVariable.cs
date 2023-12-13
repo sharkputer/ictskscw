@@ -199,6 +199,12 @@ namespace SCWSvr
             get { return (this._DBInfo) ?? (this._DBInfo = new DatabaseInfo()); }
         }
 
+        private DatabaseInfo _PlatformDBInfo;
+        public DatabaseInfo PlatformDBInfo
+        {
+            get { return (this._PlatformDBInfo) ?? (this._PlatformDBInfo = new DatabaseInfo()); }
+        }
+
 
         private ObservableCollection<SiteInfo> _Sites;
         public ObservableCollection<SiteInfo> Sites
@@ -221,6 +227,7 @@ namespace SCWSvr
 
         public bool IsSendTP { get; set; }
         public ServerInfo TPServer { get; set; }
+        public ServerInfo WebPlatformServer { get; set; }
         public ServerInfo ImageServer { get; set; }
         public int WebServerPort { set; get; }
 
@@ -265,6 +272,7 @@ namespace SCWSvr
 
             log.Info("DB Info Load");
             DBInfo.LoadDBInfo();
+            PlatformDBInfo.LoadDBInfo();
 
             log.Info("Load Web Server"); 
             LoadInitWebServerInfo();
@@ -784,6 +792,18 @@ namespace SCWSvr
             {
                 string TPServerId = (AppConfiguration.GetAppConfig("TPServer") == null ? "40" : AppConfiguration.GetAppConfig("TPServer"));
                 TPServer = GetServerInfo(TPServerId);
+            }
+            
+            string WebPlatformServerId = (AppConfiguration.GetAppConfig("WebPlatformServer") == null ? "9" : AppConfiguration.GetAppConfig("WebPlatformServer"));
+            WebPlatformServer = GetServerInfo(WebPlatformServerId);
+
+            if (WebPlatformServer != null)
+            {
+                _PlatformDBInfo.DBIP = WebPlatformServer.IP;
+            }
+            else
+            {
+                _PlatformDBInfo = null;
             }
         }
 
