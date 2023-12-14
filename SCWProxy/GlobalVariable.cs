@@ -166,6 +166,9 @@ namespace SCWProxy
         public bool ManualSend_IsActivate = false;
 
         public bool IsUseCudo { get; set; } = false;
+
+        public MainWindow MainWin { set; get; }
+
         #endregion
 
         private GlobalVariable()

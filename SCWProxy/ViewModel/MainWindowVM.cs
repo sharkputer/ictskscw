@@ -128,7 +128,8 @@ namespace SCWProxy.ViewModel
         void OnControlDev(MainWindow mainWin)
         {
             ControlDevWin win = new ControlDevWin();
-            win.Owner = mainWin;
+            
+            win.Owner = GlobalVariable.Instance.MainWin; 
             win.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             win.ShowDialog();
         }
