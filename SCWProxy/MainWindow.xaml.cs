@@ -39,7 +39,7 @@ namespace SCWProxy
 
             this.DataContext = Model;
 
-
+            GlobalVariable.Instance.MainWin = this;
         }
 
         private void InitFont()

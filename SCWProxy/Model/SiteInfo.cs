@@ -673,7 +673,7 @@ namespace SCWProxy.Model
                             isextend != prvisextend ||
                             remainingtime != prvremainingtime)
                         {
-                            SignalChange(color, isflash, isextend, remainingtime, false);
+                            SignalChange(color, isflash, isextend, remainingtime);
                         }
 
                         if (GlobalVariable.Instance.Logging_IsShowSerialRecv)
