@@ -128,7 +128,8 @@ namespace SCWProxy.ViewModel
         void OnControlDev(MainWindow mainWin)
         {
             ControlDevWin win = new ControlDevWin();
-            win.Owner = mainWin;
+            
+            win.Owner = GlobalVariable.Instance.MainWin; 
             win.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             win.ShowDialog();
         }
@@ -468,7 +469,16 @@ namespace SCWProxy.ViewModel
         public void CreateWebServer()
         {
             //int port = AppConfiguration.GetAppConfig("ExtendWebServerPort") == null ? 9400 : int.Parse(AppConfiguration.GetAppConfig("ExtendWebServerPort"));
-            int port = GlobalVariable.Instance.WebSvrPort + 1;
+            int port = 9301;
+
+            if (GlobalVariable.Instance.IsUseExtend)
+            {
+                port = GlobalVariable.Instance.WebSvrPort;
+            }
+            else
+            {
+                port = GlobalVariable.Instance.WebSvrPort + 1;
+            }
 
             WebServer = new Server(IctSkCommon.Utils.IctSkUtils.GetMyIP(), port, false, HomeIndex);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqExtend(.*)$"), ReqExtendSignal);
