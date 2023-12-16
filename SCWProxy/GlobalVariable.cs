@@ -160,6 +160,7 @@ namespace SCWProxy
         public bool IsUseSerial { get; set; } = false;
         public int SendSerialIntervalMs { get; set; } = 100;
         public bool IsUseAdtronicLED { get; set; } = false;
+        public bool IsUsePCLED { get; set; } = false;
         public bool Logging_IsShowSerialSend = true;
         public bool Logging_IsShowSerialRecv = true;
         public int ManualSend_ExtendTime = 0;
@@ -207,6 +208,7 @@ namespace SCWProxy
                 IsUseSerial = bool.Parse((AppConfiguration.GetAppConfig("IsUseSerial") == null ? "False" : AppConfiguration.GetAppConfig("IsUseSerial")));
                 SendSerialIntervalMs = int.Parse((AppConfiguration.GetAppConfig("SendSerialIntervalMs") == null ? "100" : AppConfiguration.GetAppConfig("SendSerialIntervalMs")));
                 IsUseAdtronicLED = bool.Parse((AppConfiguration.GetAppConfig("IsUseAdtronicLED") == null ? "False" : AppConfiguration.GetAppConfig("IsUseAdtronicLED")));
+                IsUsePCLED = bool.Parse((AppConfiguration.GetAppConfig("IsUsePCLED") == null ? "False" : AppConfiguration.GetAppConfig("IsUsePCLED")));
             }
             catch { IsUseExtend = false; }
         }
@@ -222,7 +224,7 @@ namespace SCWProxy
 
             string DetectSvrIP = Setting.INI.GetValue("DetectSvr", "IP") != "" ? Setting.INI.GetValue("DetectSvr", "IP") : "127.0.0.1";
             int DetectSvrPort = Setting.INI.GetValue("DetectSvr", "Port") != "" ? int.Parse(Setting.INI.GetValue("DetectSvr", "Port")) : 9874;
-
+            
             string SigIP = Setting.INI.GetValue("Sig", "IP") != "" ? Setting.INI.GetValue("Sig", "IP") : "127.0.0.1";
             int SigPort = Setting.INI.GetValue("Sig", "Port") != "" ? int.Parse(Setting.INI.GetValue("Sig", "Port")) : 4470;
            

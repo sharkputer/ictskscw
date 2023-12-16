@@ -1245,7 +1245,7 @@ namespace SCWProxy.Model
         {
             List<Tuple<string, int>> LEDList = new List<Tuple<string, int>>();
 
-            if (GlobalVariable.Instance.IsUseAdtronicLED)
+            if (GlobalVariable.Instance.IsUseAdtronicLED || GlobalVariable.Instance.IsUsePCLED)
             {
                 int cnt = int.Parse(Setting.INI.GetValue("LED", "Count"));
 
