@@ -161,6 +161,7 @@ namespace SCWProxy
         public int SendSerialIntervalMs { get; set; } = 100;
         public bool IsUseAdtronicLED { get; set; } = false;
         public bool IsUsePCLED { get; set; } = false;
+        public int LEDRemainTime { get; set; } = -1;
         public bool Logging_IsShowSerialSend = true;
         public bool Logging_IsShowSerialRecv = true;
         public int ManualSend_ExtendTime = 0;
@@ -233,6 +234,8 @@ namespace SCWProxy
            
             string SCWIP = Setting.INI.GetValue("SCWSvr", "IP") != "" ? Setting.INI.GetValue("SCWSvr", "IP") : "127.0.0.1";
             int SCWPort = Setting.INI.GetValue("SCWSvr", "Port") != "" ? int.Parse(Setting.INI.GetValue("SCWSvr", "Port")) : 9081;
+
+            LEDRemainTime = int.Parse((AppConfiguration.GetAppConfig("LED_Remaining_Remain_time") == null ? "-1" : AppConfiguration.GetAppConfig("LED_Remaining_Remain_time")));
 
             SCWServer = new ServerInfo();
             SCWServer.IP = SCWIP;

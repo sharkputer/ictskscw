@@ -17,6 +17,8 @@ using System.Runtime.InteropServices;
 using IctSkCommon.LED;
 using System.IO.Ports;
 using System.Windows;
+using IctSkCommon.Client;
+using System.IO;
 
 namespace SCWProxy.Model
 {
@@ -281,6 +283,7 @@ namespace SCWProxy.Model
         }
 
         bool IsNeedSendLedExtend = true;
+        bool IsNeedSendLedRemain = true;
 
         public async Task SignalChange(SignalColor color, bool isflash, bool isextend, int remainingtime, bool IsSendScw= true)
         {
@@ -301,6 +304,11 @@ namespace SCWProxy.Model
                 {
                     GetLEDList().ForEach((e) =>
                     {
+                        Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                    });
+
+                    GetLEDList().ForEach((e) =>
+                    {
                         Task.Run(() => SendLED_Basicboard(e.Item1, e.Item2));
                     });
                 }
@@ -317,18 +325,31 @@ namespace SCWProxy.Model
 
                     GetLEDList().ForEach((e) =>
                     {
+                        Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                    });
+
+                    GetLEDList().ForEach((e) =>
+                    {
                         Task.Run(() => SendLED_CarStop(e.Item1, e.Item2));
                     });
 
                     // 연장시 LED로 전송하기 위한 플래그
                     IsNeedSendLedExtend = true;
+                    IsNeedSendLedRemain = true;
                 }
+
+
 
                 //IsExtend = isextend ? "O" : "X";
                 if (isextend)
                 {
                     if(IsNeedSendLedExtend)
                     {
+                        GetLEDList().ForEach((e) =>
+                        {
+                            Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                        });
+
                         GetLEDList().ForEach((e) =>
                         {
                             Task.Run(() => SendLED_Extend(e.Item1, e.Item2));
@@ -343,6 +364,21 @@ namespace SCWProxy.Model
                 }
                 else
                 {
+                    if (IsNeedSendLedRemain)
+                    {
+                        GetLEDList().ForEach((e) =>
+                        {
+                            Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                        });
+
+                        GetLEDList().ForEach((e) =>
+                        {
+                            Task.Run(() => SendLED_Remaining(e.Item1, e.Item2));
+                        });
+
+                        IsNeedSendLedRemain = false;
+                    }
+
                     IsExtend = "X";
                     RemainingTime = $"{remainingtime.ToString()}초";
                     ExtendTime = "";
@@ -1263,209 +1299,300 @@ namespace SCWProxy.Model
 
         public void SendLED_Basicboard(string ip, int port)
         {
-            string text = AppConfiguration.GetAppConfig("LED_Basicboard_Text");
-            string fg = AppConfiguration.GetAppConfig("LED_Basicboard_Fg");
-            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Staytime"));
-            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Effectspeed"));
-            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Isblink"));
+            bool IsSuccess = false;
 
-            // 이후 ip, port와 함께 처리할 작업
-
-            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
-            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
-            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
-            List<bool> isblink_list = new List<bool>();
-
-            foreach (char t in fg)
+            if (GlobalVariable.Instance.IsUseAdtronicLED)
             {
-                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
-                bgcolor.Add(Adtronic.BackgroundColor.Black);
-                fontfamily.Add(Adtronic.FontFamily.GULIM);
-                isblink_list.Add(isblink);
+                string text = AppConfiguration.GetAppConfig("LED_Basicboard_Text");
+                string fg = AppConfiguration.GetAppConfig("LED_Basicboard_Fg");
+                int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Staytime"));
+                int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Effectspeed"));
+                bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Basicboard_Isblink"));
+
+                // 이후 ip, port와 함께 처리할 작업
+
+                List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+                List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+                List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+                List<bool> isblink_list = new List<bool>();
+
+                foreach (char t in fg)
+                {
+                    textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                    bgcolor.Add(Adtronic.BackgroundColor.Black);
+                    fontfamily.Add(Adtronic.FontFamily.GULIM);
+                    isblink_list.Add(isblink);
+                }
+
+                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                    Adtronic.Room.Room_1,
+                    text,
+                    textcolor,
+                    bgcolor,
+                    fontfamily,
+                    isblink_list,
+                    Adtronic.EffectOpen.MoveLeft,
+                    Adtronic.EffectClose.MoveLeft,
+                    (Adtronic.EffectSpeed)effectspeed,
+                    Adtronic.StayTime.Sec_3);
+
+                IsSuccess = result.IsSuccess;
+            }
+            else if (GlobalVariable.Instance.IsUsePCLED)
+            {
+                string ledUrl = $"http://{ip}:{port}";
+                JObject obj = new JObject();
+                obj["led_mode"] = "0";
+
+                IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
             }
 
-            Adtronic.LEDTcpAdtronic result =  Adtronic.SendRoom(ip, port,
-                Adtronic.Room.Room_1,
-                text,
-                textcolor,
-                bgcolor,
-                fontfamily,
-                isblink_list,
-                Adtronic.EffectOpen.MoveLeft,
-                Adtronic.EffectClose.MoveLeft,
-                (Adtronic.EffectSpeed)effectspeed,
-                Adtronic.StayTime.Sec_3);
 
-            LogFile.WriteLog($"SendLED_Basicboard IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+            LogFile.WriteLog($"SendLED_Basicboard IP: {ip}, Port : {port}, Result : {IsSuccess}");
         }
 
         public void SendLED_CarStop(string ip, int port)
         {
-            bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_CarStop_IsActivate"));
-            string text = AppConfiguration.GetAppConfig("LED_CarStop_Text");
-            string fg = AppConfiguration.GetAppConfig("LED_CarStop_Fg");
-            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Staytime"));
-            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Effectspeed"));
-            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Isblink"));
+            bool IsSuccess = false;
 
-
-            // 이후 ip, port와 함께 처리할 작업
-
-            if (!isActivate)
-                return;
-
-            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
-            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
-            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
-            List<bool> isblink_list = new List<bool>();
-
-            foreach (char t in fg)
+            if (GlobalVariable.Instance.IsUseAdtronicLED)
             {
-                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
-                bgcolor.Add(Adtronic.BackgroundColor.Black);
-                fontfamily.Add(Adtronic.FontFamily.GULIM);
-                isblink_list.Add(isblink);
-            }
+                bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_CarStop_IsActivate"));
+                string text = AppConfiguration.GetAppConfig("LED_CarStop_Text");
+                string fg = AppConfiguration.GetAppConfig("LED_CarStop_Fg");
+                int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Staytime"));
+                int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Effectspeed"));
+                bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_CarStop_Isblink"));
 
-            Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
-                Adtronic.Room.Room_1,
-                text,
-                textcolor,
-                bgcolor,
-                fontfamily,
-                isblink_list,
-                Adtronic.EffectOpen.MoveLeft,
-                Adtronic.EffectClose.MoveLeft,
-                (Adtronic.EffectSpeed)effectspeed,
-                Adtronic.StayTime.Sec_3);
-            /*
-            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
-                text,
-                textcolor,
-                bgcolor,
-                fontfamily,
-                isblink_list,
-                Adtronic.EffectOpen.MoveLeft,
-                Adtronic.EffectClose.MoveLeft,
-                (Adtronic.EffectSpeed)effectspeed,
-                Adtronic.StayTime.Sec_3);
-            */
+
+                // 이후 ip, port와 함께 처리할 작업
+
+                if (!isActivate)
+                    return;
+
+                List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+                List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+                List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+                List<bool> isblink_list = new List<bool>();
+
+                foreach (char t in fg)
+                {
+                    textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                    bgcolor.Add(Adtronic.BackgroundColor.Black);
+                    fontfamily.Add(Adtronic.FontFamily.GULIM);
+                    isblink_list.Add(isblink);
+                }
+
+                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                    Adtronic.Room.Room_1,
+                    text,
+                    textcolor,
+                    bgcolor,
+                    fontfamily,
+                    isblink_list,
+                    Adtronic.EffectOpen.MoveLeft,
+                    Adtronic.EffectClose.MoveLeft,
+                    (Adtronic.EffectSpeed)effectspeed,
+                    Adtronic.StayTime.Sec_3);
+
+                IsSuccess = result.IsSuccess;
+                /*
+                Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+                    text,
+                    textcolor,
+                    bgcolor,
+                    fontfamily,
+                    isblink_list,
+                    Adtronic.EffectOpen.MoveLeft,
+                    Adtronic.EffectClose.MoveLeft,
+                    (Adtronic.EffectSpeed)effectspeed,
+                    Adtronic.StayTime.Sec_3);
+                */
+            }
+            else if (GlobalVariable.Instance.IsUsePCLED)
+            {
+                string ledUrl = $"http://{ip}:{port}";
+                JObject obj = new JObject();
+                obj["led_mode"] = "1";
+
+                IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
+            }
             
-            LogFile.WriteLog($"SendLED_CarStop IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+            
+            LogFile.WriteLog($"SendLED_CarStop IP: {ip}, Port : {port}, Result : {IsSuccess}");
         }
 
         public void SendLED_Remaining(string ip, int port)
         {
-            bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_Remaining_IsActivate"));
-            int remain_time = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Remain_time"));
-            string text = AppConfiguration.GetAppConfig("LED_Remaining_Text");
-            string fg = AppConfiguration.GetAppConfig("LED_Remaining_Fg");
-            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Staytime"));
-            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Effectspeed"));
-            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Isblink"));
+            bool IsSuccess = false;
 
-
-            // 이후 ip, port와 함께 처리할 작업
-
-            if (!isActivate)
-                return;
-
-            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
-            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
-            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
-            List<bool> isblink_list = new List<bool>();
-
-            foreach (char t in fg)
+            if (GlobalVariable.Instance.IsUseAdtronicLED)
             {
-                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
-                bgcolor.Add(Adtronic.BackgroundColor.Black);
-                fontfamily.Add(Adtronic.FontFamily.GULIM);
-                isblink_list.Add(isblink);
+                bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_Remaining_IsActivate"));
+                int remain_time = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Remain_time"));
+                string text = AppConfiguration.GetAppConfig("LED_Remaining_Text");
+                string fg = AppConfiguration.GetAppConfig("LED_Remaining_Fg");
+                int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Staytime"));
+                int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Effectspeed"));
+                bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Remaining_Isblink"));
+
+
+                // 이후 ip, port와 함께 처리할 작업
+
+                if (!isActivate)
+                    return;
+
+                List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+                List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+                List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+                List<bool> isblink_list = new List<bool>();
+
+                foreach (char t in fg)
+                {
+                    textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                    bgcolor.Add(Adtronic.BackgroundColor.Black);
+                    fontfamily.Add(Adtronic.FontFamily.GULIM);
+                    isblink_list.Add(isblink);
+                }
+
+                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                    Adtronic.Room.Room_1,
+                    text,
+                    textcolor,
+                    bgcolor,
+                    fontfamily,
+                    isblink_list,
+                    Adtronic.EffectOpen.MoveLeft,
+                    Adtronic.EffectClose.MoveLeft,
+                    (Adtronic.EffectSpeed)effectspeed,
+                    Adtronic.StayTime.Sec_3);
+
+                IsSuccess = result.IsSuccess;
+
+                //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+                //    text,
+                //    textcolor,
+                //    bgcolor,
+                //    fontfamily,
+                //    isblink_list,
+                //    Adtronic.EffectOpen.MoveLeft,
+                //    Adtronic.EffectClose.MoveLeft,
+                //    Adtronic.EffectSpeed.Speed_3,
+                //    Adtronic.StayTime.Sec_3);
             }
+            else if (GlobalVariable.Instance.IsUsePCLED)
+            {
+                string ledUrl = $"http://{ip}:{port}";
+                JObject obj = new JObject();
+                obj["event_code"] = "-1";
+                obj["mode"] = "1";
+                obj["useonce"] = "false";
+                obj["useslide"] = "true";
+                obj["slidespeed"] = "3";
+                obj["waitsec"] = "3";
+                obj["image"] = Convert.ToBase64String(File.ReadAllBytes(@"Images\Remaining.png"));
 
-            Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
-                Adtronic.Room.Room_1,
-                text,
-                textcolor,
-                bgcolor,
-                fontfamily,
-                isblink_list,
-                Adtronic.EffectOpen.MoveLeft,
-                Adtronic.EffectClose.MoveLeft,
-                (Adtronic.EffectSpeed)effectspeed,
-                Adtronic.StayTime.Sec_3);
+                IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
+            }
+            
 
-            //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
-            //    text,
-            //    textcolor,
-            //    bgcolor,
-            //    fontfamily,
-            //    isblink_list,
-            //    Adtronic.EffectOpen.MoveLeft,
-            //    Adtronic.EffectClose.MoveLeft,
-            //    Adtronic.EffectSpeed.Speed_3,
-            //    Adtronic.StayTime.Sec_3);
-
-            LogFile.WriteLog($"SendLED_Remaining IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+            LogFile.WriteLog($"SendLED_Remaining IP: {ip}, Port : {port}, Result : {IsSuccess}");
         }
 
         public void SendLED_Extend(string ip, int port)
         {
-            bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_Extend_IsActivate"));
-            string text = AppConfiguration.GetAppConfig("LED_Extend_Text");
-            string fg = AppConfiguration.GetAppConfig("LED_Extend_Fg");
-            int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Extend_Staytime"));
-            int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Extend_Effectspeed"));
-            bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Extend_Isblink"));
+            bool IsSuccess = false;
 
-            // 이후 ip, port와 함께 처리할 작업
-
-            if (!isActivate)
-                return;
-
-            List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
-            List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
-            List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
-            List<bool> isblink_list = new List<bool>();
-
-            foreach (char t in fg)
+            if (GlobalVariable.Instance.IsUseAdtronicLED)
             {
-                textcolor.Add(Adtronic.String2TextColor(t.ToString()));
-                bgcolor.Add(Adtronic.BackgroundColor.Black);
-                fontfamily.Add(Adtronic.FontFamily.GULIM);
-                isblink_list.Add(isblink);
+                bool isActivate = bool.Parse(AppConfiguration.GetAppConfig("LED_Extend_IsActivate"));
+                string text = AppConfiguration.GetAppConfig("LED_Extend_Text");
+                string fg = AppConfiguration.GetAppConfig("LED_Extend_Fg");
+                int staytime = int.Parse(AppConfiguration.GetAppConfig("LED_Extend_Staytime"));
+                int effectspeed = int.Parse(AppConfiguration.GetAppConfig("LED_Extend_Effectspeed"));
+                bool isblink = bool.Parse(AppConfiguration.GetAppConfig("LED_Extend_Isblink"));
+
+                // 이후 ip, port와 함께 처리할 작업
+
+                if (!isActivate)
+                    return;
+
+                List<Adtronic.TextColor> textcolor = new List<Adtronic.TextColor>();
+                List<Adtronic.BackgroundColor> bgcolor = new List<Adtronic.BackgroundColor>();
+                List<Adtronic.FontFamily> fontfamily = new List<Adtronic.FontFamily>();
+                List<bool> isblink_list = new List<bool>();
+
+                foreach (char t in fg)
+                {
+                    textcolor.Add(Adtronic.String2TextColor(t.ToString()));
+                    bgcolor.Add(Adtronic.BackgroundColor.Black);
+                    fontfamily.Add(Adtronic.FontFamily.GULIM);
+                    isblink_list.Add(isblink);
+                }
+
+                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                    Adtronic.Room.Room_1,
+                    text,
+                    textcolor,
+                    bgcolor,
+                    fontfamily,
+                    isblink_list,
+                    Adtronic.EffectOpen.MoveLeft,
+                    Adtronic.EffectClose.MoveLeft,
+                    (Adtronic.EffectSpeed)effectspeed,
+                    Adtronic.StayTime.Sec_3);
+
+                IsSuccess = result.IsSuccess;
+
+                //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
+                //    text,
+                //    textcolor,
+                //    bgcolor,
+                //    fontfamily,
+                //    isblink_list,
+                //    Adtronic.EffectOpen.MoveLeft,
+                //    Adtronic.EffectClose.MoveLeft,
+                //    Adtronic.EffectSpeed.Speed_3,
+                //    Adtronic.StayTime.Sec_3);
             }
+            else if (GlobalVariable.Instance.IsUsePCLED)
+            {
+                string ledUrl = $"http://{ip}:{port}";
+                JObject obj = new JObject();
+                obj["event_code"] = "-1";
+                obj["mode"] = "1";
+                obj["useonce"] = "false";
+                obj["useslide"] = "true";
+                obj["slidespeed"] = "3";
+                obj["waitsec"] = "3";
+                obj["image"] = Convert.ToBase64String(File.ReadAllBytes(@"Images\Extend.png"));
 
-            Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
-                Adtronic.Room.Room_1,
-                text,
-                textcolor,
-                bgcolor,
-                fontfamily,
-                isblink_list,
-                Adtronic.EffectOpen.MoveLeft,
-                Adtronic.EffectClose.MoveLeft,
-                (Adtronic.EffectSpeed)effectspeed,
-                Adtronic.StayTime.Sec_3);
+                IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
+            }
+            
 
-            //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
-            //    text,
-            //    textcolor,
-            //    bgcolor,
-            //    fontfamily,
-            //    isblink_list,
-            //    Adtronic.EffectOpen.MoveLeft,
-            //    Adtronic.EffectClose.MoveLeft,
-            //    Adtronic.EffectSpeed.Speed_3,
-            //    Adtronic.StayTime.Sec_3);
-
-            LogFile.WriteLog($"SendLED_Extend IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+            LogFile.WriteLog($"SendLED_Extend IP: {ip}, Port : {port}, Result : {IsSuccess}");
         }
 
         public void SendLED_EventOff(string ip, int port)
         {
-            Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOff(ip, port);
-            LogFile.WriteLog($"SendLED_EventOff IP: {ip}, Port : {port}, Result : {result.IsSuccess}");
+            bool IsSuccess = false;
+
+            if (GlobalVariable.Instance.IsUseAdtronicLED)
+            {
+                Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOff(ip, port);
+                IsSuccess = result.IsSuccess;
+            }
+            else if (GlobalVariable.Instance.IsUsePCLED)
+            {
+                string ledUrl = $"http://{ip}:{port}";
+                JObject obj = new JObject();
+                obj["event_code"] = "-1";
+                obj["mode"] = "2";
+
+                IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
+            }
+            LogFile.WriteLog($"SendLED_EventOff IP: {ip}, Port : {port}, Result : {IsSuccess}");
         }
 
 
