@@ -1233,6 +1233,18 @@ namespace SCWSvr
 
                         break;
                     }
+                case "019":
+                    {
+                        if (IsMain)
+                        {
+                            url = $"rtsp://{ip}:{port}/main";
+                        }
+                        else
+                        {
+                            url = $"rtsp://{ip}:{port}/sub";
+                        }
+                        break;
+                    }
             }
 
             return url;
@@ -1256,6 +1268,11 @@ namespace SCWSvr
                     {
                         url = $"http://{ip}//stw-cgi/video.cgi?msubmenu=snapshot&action=view"; ;
 
+                        break;
+                    }
+                case "019":
+                    {
+                        url = $"http://{ip}/snapshot.cgi?mainstream";
                         break;
                     }
             }
