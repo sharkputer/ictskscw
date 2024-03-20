@@ -555,14 +555,14 @@ namespace SCWProxy.Model
                     }
                     else if(dev.DevType == "031")
                     {
-                        KeepAliveTimer.Interval = TimeSpan.FromSeconds(60);
+                        KeepAliveTimer.Interval = TimeSpan.FromSeconds(1);
                         KeepAliveTimer.Tick += KeepAliveTimer_Tick;
                         KeepAliveTimer.Start();
                     }
                     else if (dev.DevType == "032")
                     {
                         IsSignalReversal = true;
-                        KeepAliveTimer.Interval = TimeSpan.FromSeconds(60);
+                        KeepAliveTimer.Interval = TimeSpan.FromSeconds(1);
                         KeepAliveTimer.Tick += KeepAliveTimer_Tick;
                         KeepAliveTimer.Start();
                     }
@@ -694,20 +694,30 @@ namespace SCWProxy.Model
                 {
                     pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
 
-                    if (pos != -1 && (pos + 10) <= RecvData.Length)
-                    {
-                        byte[] RealData = new byte[10];
-                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 10);
+                    //if (pos != -1 && (pos + 10) <= RecvData.Length)
+                    if ((pos != -1) && ((pos + 11) <= RecvData.Length))
+                        {
+                        byte[] RealData = new byte[11];
+                        //byte[] RealData = new byte[10];
+                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
+                        //Buffer.BlockCopy(RecvData, pos, RealData, 0, 10);
 
-                        SignalColor color = RealData[5] == 0x10 ? SignalColor.Signal_Red : SignalColor.Signal_Green;
+                        SignalColor color = SignalColor.Signal_Unknown;
+
+                        if (RealData[5] == 0x10)
+                            color = SignalColor.Signal_Red;
+                        else if (RealData[5] == 0x20)
+                            color = SignalColor.Signal_Green;
+
                         bool isflash = RealData[7] == 0x10 ? true : false;
                         bool isextend = RealData[8] == 0x10 ? true : false;
                         int remainingtime = RealData[6];
 
-                        if (color != SigColor ||
+                        if ( color != SignalColor.Signal_Unknown &&
+                            (color != SigColor ||
                             isflash != prvisflash ||
                             isextend != prvisextend ||
-                            remainingtime != prvremainingtime)
+                            remainingtime != prvremainingtime))
                         {
                             SignalChange(color, isflash, isextend, remainingtime);
                         }
