@@ -1248,7 +1248,7 @@ namespace SCWSvr
                 case "001":
                 case "003":
                     {
-                        url = $"http://{ip}/capture/ch1.jpg";
+                        url = $"https://{ip}/capture/ch1.jpg";
 
                         break;
                     }
