@@ -228,6 +228,7 @@ namespace SCWProxy.ViewModel
         private void OnDevTestCommand()
         {
             LocalDebugTestWin TestWin = new LocalDebugTestWin();
+            TestWin.Owner = GlobalVariable.Instance.MainWin;
             TestWin.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             TestWin.ShowDialog();
         }
@@ -480,7 +481,10 @@ namespace SCWProxy.ViewModel
                 port = GlobalVariable.Instance.WebSvrPort + 1;
             }
 
-            WebServer = new Server(IctSkCommon.Utils.IctSkUtils.GetMyIP(), port, false, HomeIndex);
+            string hostname = GlobalVariable.Instance.WebSvrIP;
+            //string hostname = IctSkCommon.Utils.IctSkUtils.GetMyIP();
+
+            WebServer = new Server(hostname, port, false, HomeIndex);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqExtend(.*)$"), ReqExtendSignal);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/ReqSendLED(.*)$"), ReqSendLED);
             WebServer.Routes.Dynamic.Add(HttpMethod.POST, new Regex(@"^/floor_light(.*)$"), ReqGroundLight);

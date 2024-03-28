@@ -146,6 +146,7 @@ namespace SCWProxy
             get { return (this._Sites) ?? (this._Sites = new ObservableCollection<SiteInfo>()); }
         }
 
+        public string WebSvrIP = "127.0.0.1";
         public int WebSvrPort = 9300;
 
         public String UserID { set; get; }
@@ -224,6 +225,7 @@ namespace SCWProxy
 
             Setting.INI.Path = @"Setting\Setting.ini";
 
+            WebSvrIP = Setting.INI.GetValue("WebSvr", "IP") != "" ? Setting.INI.GetValue("WebSvr", "IP") : "127.0.0.1";
             WebSvrPort = Setting.INI.GetValue("WebSvr", "Port") != "" ? int.Parse(Setting.INI.GetValue("WebSvr", "Port")) : 9300;
 
             string DetectSvrIP = Setting.INI.GetValue("DetectSvr", "IP") != "" ? Setting.INI.GetValue("DetectSvr", "IP") : "127.0.0.1";
