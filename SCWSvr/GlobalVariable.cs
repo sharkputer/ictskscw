@@ -277,20 +277,22 @@ namespace SCWSvr
             log.Info("Load Web Server"); 
             LoadInitWebServerInfo();
 
-            log.Info("Load Web Server");
+            log.Info("Load LPR Engine");
             LPREngine = new LPRManager();
 
-            log.Info("Load Web Server");
+            log.Info("Load SCWSite Info");
             LoadSCWSiteInfo();
 
-            log.Info("Load Web Server");
+            log.Info("Load Client Info");
             LoadClientInfo();
 
-            log.Info("Load Web Server");
+            log.Info("Load Auth Info");
             LoadAuthInfo();
 
+            log.Info("Load Server Info");
             LoadServerInfo();
 
+            log.Info("Load System Info");
             LoadSystemInfo();
 
             if (IsSendAuroraServer)

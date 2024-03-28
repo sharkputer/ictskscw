@@ -694,15 +694,22 @@ namespace SCWProxy.Model
                 {
                     pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
 
-                    //if (pos != -1 && (pos + 10) <= RecvData.Length)
-                    if ((pos != -1) && ((pos + 11) <= RecvData.Length))
+                    if (pos != -1 && (pos + 10) <= RecvData.Length)
+                    //if ((pos != -1) && ((pos + 11) <= RecvData.Length))
                         {
-                        byte[] RealData = new byte[11];
-                        //byte[] RealData = new byte[10];
-                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
-                        //Buffer.BlockCopy(RecvData, pos, RealData, 0, 10);
+                        //byte[] RealData = new byte[11];
+                        byte[] RealData = new byte[10];
+                        //Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
+                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 10);
 
                         SignalColor color = SignalColor.Signal_Unknown;
+
+                        // receive data가 비정상적일 경우, 예외처리
+                        if (RealData[4] != 0x12)
+                        {
+                            RecvPrvData = null;
+                            return;
+                        }
 
                         if (RealData[5] == 0x10)
                             color = SignalColor.Signal_Red;
