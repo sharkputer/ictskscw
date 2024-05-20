@@ -7,7 +7,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 
 namespace SCWSvr.Model
 {
@@ -154,6 +156,56 @@ namespace SCWSvr.Model
             {
                 LogFile.WriteLog($"DB exception ==> {ex.Message}");
                 return;
+            }
+        }
+
+        public void ContimeUpdate()
+        {
+            DispatcherTimer systemTimer = new DispatcherTimer();
+            systemTimer.Interval = TimeSpan.FromMinutes(1);
+            systemTimer.Tick += ContimeUpdateTimer_Tick;
+            systemTimer.Start();
+        }
+
+        public void ContimeUpdateTimer_Tick(object sender, EventArgs e)
+        {
+            ContimeUpdateTimer();
+        }
+
+        public void ContimeUpdateTimer()
+        {
+            string siteId = SiteID;
+            int deviceId = DBIdx;
+            string curTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            string base64Str = string.Empty;
+            string textData = string.Empty;
+
+            using (MySqlConnection connection = new MySqlConnection(GlobalVariable.Instance().DBInfo.GetConnectString()))
+            {
+                try
+                {
+                    connection.Open();
+                    string query = $"INSERT INTO tb_device_status_cur (site_id, device_id, con_time, img_data, text_data, data_time) " +
+                                    $"VALUES (@site_id, @device_id, @con_time, @img_data, @text_data, @data_time) " +
+                                    $"ON DUPLICATE KEY UPDATE con_time = VALUES(con_time)";
+
+                    // SQL 쿼리를 실행할 커맨드 생성
+                    using (MySqlCommand command = new MySqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@site_id", siteId);
+                        command.Parameters.AddWithValue("@device_id", deviceId);
+                        command.Parameters.AddWithValue("@con_time", curTime);
+                        command.Parameters.AddWithValue("@img_data", base64Str);
+                        command.Parameters.AddWithValue("@text_data", textData);
+                        command.Parameters.AddWithValue("@data_time", curTime);
+                        command.ExecuteNonQuery();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogFile.WriteLog(ex.Message);
+                    return;
+                }
             }
         }
 
