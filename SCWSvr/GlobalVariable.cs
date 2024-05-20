@@ -779,9 +779,19 @@ namespace SCWSvr
 
         public void LoadSCWSiteInfo()
         {
-            string SiteServerID = (AppConfiguration.GetAppConfig("SiteServerID") == null ? "40" : AppConfiguration.GetAppConfig("SiteServerID"));
+            string SiteServerID = (AppConfiguration.GetAppConfig("SiteServerID") == null ? null : AppConfiguration.GetAppConfig("SiteServerID"));
 
-            String strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' AND line_count IS NOT NULL ORDER BY site_id";
+            string strQuery = "";
+
+            if (SiteServerID != null)
+            {
+                strQuery = $"SELECT * FROM tb_site_info WHERE server_id = {SiteServerID}";
+            }
+            else
+            {
+                strQuery = $"SELECT * FROM tb_site_info WHERE site_type_cd='01' AND line_count IS NOT NULL ORDER BY site_id";
+            }
+
             Console.WriteLine(strQuery);
 
             String strCon = GlobalVariable.Instance().DBInfo.GetConnectString();
@@ -923,6 +933,8 @@ namespace SCWSvr
                                 dev.LoadEventGroupID();
                                 // Area Info
                                 dev.LoadAreaInfo();
+                                // Connect Time Update
+                                dev.ContimeUpdate();
                             }
                             // 오로라 비상벨
                             else if (dev.DevType == "040")

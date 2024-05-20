@@ -21,6 +21,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using static IctSkCommon.Client.WebClientRequest;
 using static IctSkCommon.DatabaseInfo;
+using static SCWSvr.PathInfo.Failover;
 
 namespace SCWSvr.Model
 {
@@ -868,6 +869,9 @@ namespace SCWSvr.Model
                             Task t3 = Task.Run(() => SendInnodepServerData(detectInfo));
                         }
 
+                        // Send DB (tb_device_status_cur)
+                        Task t4 = Task.Run(() => SendPostUpdateMsgToDbWorker(detectInfo));
+
                         Task.Run(() => PlayAuroraSound_StopLineNotComply());
                     }
 
@@ -1042,6 +1046,51 @@ namespace SCWSvr.Model
 
             if (strRet == "")
                 return false;
+
+            return true;
+        }
+
+        public async Task<bool> SendPostUpdateMsgToDbWorker(DetectInfo detectInfo)
+        {
+            DeviceInfo camInfo = DeviceList.FirstOrDefault(l => l.DevType == "002");
+
+            string siteId = camInfo.SiteID;
+            int deviceId = camInfo.DBIdx;
+            // img_data
+            Byte[] imgData = File.ReadAllBytes(detectInfo.LPRImageFilename);
+            string base64Str = Convert.ToBase64String(imgData);
+            // text_data
+            string textData = $"{LPRHeader}{detectInfo.LPRResult.CarNum.Substring(detectInfo.LPRResult.CarNum.Length - LPRLenghtFromEnd)}";
+            // con_time, data_time
+            string curTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+
+            using (MySqlConnection connection = new MySqlConnection(GlobalVariable.Instance().DBInfo.GetConnectString()))
+            {
+                try
+                {
+                    connection.Open();
+                    string query = $"INSERT INTO tb_device_status_cur (site_id, device_id, con_time, img_data, text_data, data_time) " +
+                                   $"VALUES (@site_id, @device_id, @con_time, @img_data, @text_data, @data_time) " +
+                                   $"ON DUPLICATE KEY UPDATE con_time = VALUES(con_time), img_data = VALUES(img_data), text_data = VALUES(text_data), data_time = VALUES(data_time)";
+
+                    // SQL 쿼리를 실행할 커맨드 생성
+                    using (MySqlCommand command = new MySqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@site_id", siteId);
+                        command.Parameters.AddWithValue("@device_id", deviceId);
+                        command.Parameters.AddWithValue("@con_time", curTime);
+                        command.Parameters.AddWithValue("@img_data", base64Str);
+                        command.Parameters.AddWithValue("@text_data", textData);
+                        command.Parameters.AddWithValue("@data_time", curTime);
+                        command.ExecuteNonQuery();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogFile.WriteLog(ex.Message);
+                    return false;
+                }
+            }
 
             return true;
         }
