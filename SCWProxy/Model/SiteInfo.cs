@@ -694,53 +694,52 @@ namespace SCWProxy.Model
                 {
                     pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
 
-                    if (pos != -1 && (pos + 10) <= RecvData.Length)
-                    //if ((pos != -1) && ((pos + 11) <= RecvData.Length))
+                    //if (pos != -1 && (pos + 10) <= RecvData.Length)
+                    if ((pos != -1) && ((pos + 11) <= RecvData.Length))
                         {
-                        //byte[] RealData = new byte[11];
-                        byte[] RealData = new byte[10];
-                        //Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
-                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 10);
+                        byte[] RealData = new byte[11];
+                        //byte[] RealData = new byte[10];
+                        Buffer.BlockCopy(RecvData, pos, RealData, 0, 11);
+                        //Buffer.BlockCopy(RecvData, pos, RealData, 0, 10);
 
                         SignalColor color = SignalColor.Signal_Unknown;
 
                         // receive data가 비정상적일 경우, 예외처리
-                        if (RealData[4] != 0x12)
+                        if (RealData[4] == 0x12)
                         {
+                            LogFile.WriteLog($"########################## 정상 데이터 ########################");
+
+                            if (RealData[5] == 0x10)
+                                color = SignalColor.Signal_Red;
+                            else if (RealData[5] == 0x20)
+                                color = SignalColor.Signal_Green;
+
+                            bool isflash = RealData[7] == 0x10 ? true : false;
+                            bool isextend = RealData[8] == 0x10 ? true : false;
+                            int remainingtime = RealData[6];
+
+                            if (color != SignalColor.Signal_Unknown &&
+                                (color != SigColor ||
+                                isflash != prvisflash ||
+                                isextend != prvisextend ||
+                                remainingtime != prvremainingtime))
+                            {
+                                SignalChange(color, isflash, isextend, remainingtime);
+                            }
+
+                            if (GlobalVariable.Instance.Logging_IsShowSerialRecv)
+                            {
+                                string str = "";
+                                for (int i = 0; i < RealData.Length; i++)
+                                {
+                                    str += string.Format("{0:x2} ", RealData[i]);
+                                }
+                                Console.WriteLine($"Recv : {str}");
+                            }
+
                             RecvPrvData = null;
                             return;
                         }
-
-                        if (RealData[5] == 0x10)
-                            color = SignalColor.Signal_Red;
-                        else if (RealData[5] == 0x20)
-                            color = SignalColor.Signal_Green;
-
-                        bool isflash = RealData[7] == 0x10 ? true : false;
-                        bool isextend = RealData[8] == 0x10 ? true : false;
-                        int remainingtime = RealData[6];
-
-                        if ( color != SignalColor.Signal_Unknown &&
-                            (color != SigColor ||
-                            isflash != prvisflash ||
-                            isextend != prvisextend ||
-                            remainingtime != prvremainingtime))
-                        {
-                            SignalChange(color, isflash, isextend, remainingtime);
-                        }
-
-                        if (GlobalVariable.Instance.Logging_IsShowSerialRecv)
-                        {
-                            string str = "";
-                            for (int i = 0; i < RealData.Length; i++)
-                            {
-                                str += string.Format("{0:x2} ", RealData[i]);
-                            }
-                            Console.WriteLine($"Recv : {str}");
-                        }
-
-                        RecvPrvData = null;
-                        return;
                     }
                     else 
                     {
@@ -788,6 +787,7 @@ namespace SCWProxy.Model
                     }
                     else
                     {
+                        LogFile.WriteLog($"신호연장 - {extend_selection}"); // 신호연장 확인
                         if (extend_selection == 0)
                         {
                             Send_Data[5] = 0x00;
