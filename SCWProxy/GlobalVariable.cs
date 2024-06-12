@@ -277,13 +277,22 @@ namespace SCWProxy
             else
                 dev.DevType = "027";
 
+            //var t = site.GetLEDList();
+            //site.GetLEDList().ForEach((e) => {
+            //    site.SendLED_Basicboard(e.Item1, e.Item2, e.Item3);
+            //    Task.Run(() => site.SendLED_Basicboard(e.Item1, e.Item2, e.Item3));
+            //});
             site.DeviceList.Add(dev);
             site.ConnectDev();
 
             Sites.Add(site);
 
             site.GetLEDList().ForEach((e) => {
-                Task.Run(() => site.SendLED_Basicboard(e.Item1, e.Item2));
+                Task.Run(async () => {
+                    //site.SendLED_EventOff(e.Item1, e.Item2, e.Item3);
+                    //await Task.Delay(TimeSpan.FromMilliseconds(10));
+                    site.SendLED_Basicboard(e.Item1, e.Item2, e.Item3);
+                });
             });
         }
 
