@@ -19,6 +19,8 @@ using System.IO.Ports;
 using System.Windows;
 using IctSkCommon.Client;
 using System.IO;
+using WatsonTcp;
+using IctSkNet;
 
 namespace SCWProxy.Model
 {
@@ -304,12 +306,11 @@ namespace SCWProxy.Model
                 {
                     GetLEDList().ForEach((e) =>
                     {
-                        Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
-                    });
-
-                    GetLEDList().ForEach((e) =>
-                    {
-                        Task.Run(() => SendLED_Basicboard(e.Item1, e.Item2));
+                        Task.Run( async () => {
+                            SendLED_EventOff(e.Item1, e.Item2, e.Item3);
+                            //await Task.Delay(TimeSpan.FromMilliseconds(100));
+                            //SendLED_Basicboard(e.Item1, e.Item2, e.Item3);
+                        });
                     });
                 }
             }
@@ -325,13 +326,13 @@ namespace SCWProxy.Model
 
                     GetLEDList().ForEach((e) =>
                     {
-                        Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                        Task.Run(async () => {
+                            //SendLED_EventOff(e.Item1, e.Item2, e.Item3);
+                            //await Task.Delay(TimeSpan.FromMilliseconds(100));
+                            SendLED_CarStop(e.Item1, e.Item2, e.Item3);
+                        });
                     });
 
-                    GetLEDList().ForEach((e) =>
-                    {
-                        Task.Run(() => SendLED_CarStop(e.Item1, e.Item2));
-                    });
 
                     // 연장시 LED로 전송하기 위한 플래그
                     IsNeedSendLedExtend = true;
@@ -345,14 +346,14 @@ namespace SCWProxy.Model
                 {
                     if(IsNeedSendLedExtend)
                     {
-                        GetLEDList().ForEach((e) =>
-                        {
-                            Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
-                        });
 
                         GetLEDList().ForEach((e) =>
                         {
-                            Task.Run(() => SendLED_Extend(e.Item1, e.Item2));
+                            Task.Run(async () => {
+                                //SendLED_EventOff(e.Item1, e.Item2, e.Item3);
+                                //await Task.Delay(TimeSpan.FromMilliseconds(100));
+                                SendLED_Extend(e.Item1, e.Item2, e.Item3);
+                            });
                         });
 
                         IsNeedSendLedExtend = false;
@@ -364,16 +365,19 @@ namespace SCWProxy.Model
                 }
                 else
                 {
-                    if (IsNeedSendLedRemain)
+                    if (IsNeedSendLedRemain &&
+                        (remainingtime != 0) &&
+                        (GlobalVariable.Instance.LEDRemainTime >= remainingtime))
                     {
-                        GetLEDList().ForEach((e) =>
-                        {
-                            Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
-                        });
+
 
                         GetLEDList().ForEach((e) =>
                         {
-                            Task.Run(() => SendLED_Remaining(e.Item1, e.Item2));
+                            Task.Run(async () => {
+                                //SendLED_EventOff(e.Item1, e.Item2, e.Item3);
+                                //await Task.Delay(TimeSpan.FromMilliseconds(100));
+                                SendLED_Remaining(e.Item1, e.Item2, e.Item3);
+                            });
                         });
 
                         IsNeedSendLedRemain = false;
@@ -1294,27 +1298,187 @@ namespace SCWProxy.Model
 
         #region [ 신호연장 시스템용 전광판 문구 전송 ]
 
-        public List<Tuple<string, int>> GetLEDList()
+        //private List<TCPConnector> _LEDClients = null;
+        //public List<TCPConnector> LEDClients
+        //{
+        //    get
+        //    {
+        //        if (_LEDClients == null)
+        //        {
+        //            if (GlobalVariable.Instance.IsUseAdtronicLED || GlobalVariable.Instance.IsUsePCLED)
+        //            {
+        //                _LEDClients = new List<TCPConnector>();
+        //                int cnt = int.Parse(Setting.INI.GetValue("LED", "Count"));
+
+        //                for (int i = 1; i <= cnt; i++)
+        //                {
+        //                    string ip = Setting.INI.GetValue($"LED{i}", "IP");
+        //                    int port = int.Parse(Setting.INI.GetValue($"LED{i}", "Port"));
+
+        //                    //WatsonTcpClient client = new WatsonTcpClient(ip, port);
+
+        //                    //client.Events.ServerConnected += Events_ServerConnected;
+        //                    //client.Events.ServerDisconnected += Events_ServerDisconnected;
+        //                    //client.Events.StreamReceived += Events_StreamReceived;
+        //                    //client.Events.ExceptionEncountered += Events_ExceptionEncountered;
+
+        //                    //_LEDClients.Add(client);
+        //                    TCPConnector client = new TCPConnector();
+        //                    client.OnConnectedCallback = OnConnected;
+        //                    ClientRecvBufs.Add(new byte[1000]);
+        //                    ClientRecvBufLastPoses.Add(0);
+        //                }
+        //            }
+        //            else
+        //            {
+        //                _LEDClients = new List<WatsonTcpClient>();
+        //            }
+        //        }
+
+        //        return _LEDClients;
+        //    }
+        //}
+
+        //private List<byte[]> ClientRecvBufs = new List<byte[]>();
+        //private List<int> ClientRecvBufLastPoses = new List<int>();
+
+
+
+        //private void Events_ExceptionEncountered(object sender, ExceptionEventArgs e)
+        //{
+        //    LogFile.WriteLog($"LED TCP Client Exception Msg : {e.Exception.Message}");
+        //}
+
+        //private void Events_StreamReceived(object sender, StreamReceivedEventArgs e)
+        //{
+        //    try
+        //    {
+        //        WatsonTcpClient client = sender as WatsonTcpClient;
+        //        int index = LEDClients.IndexOf(client);
+
+        //        Buffer.BlockCopy(e.Data, 0, ClientRecvBufs[index], ClientRecvBufLastPoses[index], e.Data.Length);
+        //        ClientRecvBufLastPoses[index] += e.Data.Length;
+
+        //        // 애드트로닉 전광판 확인
+
+        //        #region [ 애드트로닉 ]
+
+        //        // 응답 패킷 확인
+        //        byte[] checkdata = new byte[3];
+        //        checkdata[0] = 0x02; // STX
+        //        checkdata[1] = (8 >> 8); // (len >> 8);
+        //        checkdata[2] = 8; // len
+
+        //        int pos = BytePatternSearch(ClientRecvBufs[index], checkdata);
+        //        if ((pos != -1) &&
+        //            ((pos + 8) <= ClientRecvBufs[index].Length))
+        //        {
+        //            byte[] resDataset = new byte[8];
+        //            Buffer.BlockCopy(ClientRecvBufs[index], pos, resDataset, 0, 8);
+
+        //            if ((resDataset[4] == (byte)'O') &&
+        //                (resDataset[5] == (byte)'K'))
+        //            {
+        //                LogFile.WriteLog($"LED TCP Client Receive Success");
+        //            }
+
+        //            // 데이터 지우기
+        //            byte[] tempdata = new byte[1000];
+        //            Array.Clear(tempdata, 0, tempdata.Length);
+        //            Buffer.BlockCopy(ClientRecvBufs[index], pos + 8, tempdata, 0, 1000 - (pos + 8));
+
+        //            Array.Clear(ClientRecvBufs[index], 0, ClientRecvBufs[index].Length);
+        //            Buffer.BlockCopy(tempdata, 0, ClientRecvBufs[index], 0, tempdata.Length);
+        //            ClientRecvBufLastPoses[index] -= (pos + 8);
+        //        }
+
+        //        #endregion
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        LogFile.WriteLog($"LED TCP Client Events_StreamReceived Error {ex.Message}");
+        //    }
+
+        //}
+
+        //private void Events_ServerDisconnected(object sender, DisconnectionEventArgs e)
+        //{
+        //    LogFile.WriteLog($"LED TCP Client {e.Client.IpPort} Disconnected");
+        //}
+
+        //private void Events_ServerConnected(object sender, ConnectionEventArgs e)
+        //{
+        //    LogFile.WriteLog($"LED TCP Client {e.Client.IpPort} Connected");
+        //}
+
+        //private void SendLEDData(WatsonTcpClient client, byte[] data)
+        //{
+        //    try
+        //    {
+                
+        //        LogFile.WriteLog($"LED TCP Debug 1 : {client.Connected}");
+        //        if (!client.Connected)
+        //        {
+        //            LogFile.WriteLog($"LED TCP Debug 1.1 : {client.Connected}");
+        //            client.Connect();
+        //            LogFile.WriteLog($"LED TCP Debug 1.2 : {client.Connected}");
+        //        }
+        //        LogFile.WriteLog($"LED TCP Debug 2");
+        //        Task.Run(() => { client.SendAsync(data); });
+        //    }
+        //    catch(Exception ex)
+        //    {
+        //        LogFile.WriteLog($"SendLEDData Error {ex.Message}\n{ex.StackTrace}");
+        //    }
+
+        //}
+
+        //public List<Tuple<string, int>> GetLEDList()
+        //{
+        //    List<Tuple<string, int>> LEDList = new List<Tuple<string, int>>();
+
+        //    if (GlobalVariable.Instance.IsUseAdtronicLED || GlobalVariable.Instance.IsUsePCLED)
+        //    {
+        //        int cnt = int.Parse(Setting.INI.GetValue("LED", "Count"));
+
+        //        for (int i = 1; i <= cnt; i++)
+        //        {
+        //            string ip = Setting.INI.GetValue($"LED{i}", "IP");
+        //            int port = int.Parse(Setting.INI.GetValue($"LED{i}", "Port"));
+
+        //            LEDList.Add(new Tuple<string, int>(ip, port));
+        //        }
+        //    }
+
+        //    return LEDList;
+        //}
+
+        List<Tuple<AdtronicInfo, string, int>> _LEDList = null;
+        public List<Tuple<AdtronicInfo, string, int>> GetLEDList()
         {
-            List<Tuple<string, int>> LEDList = new List<Tuple<string, int>>();
-
-            if (GlobalVariable.Instance.IsUseAdtronicLED || GlobalVariable.Instance.IsUsePCLED)
+            if (_LEDList == null)
             {
-                int cnt = int.Parse(Setting.INI.GetValue("LED", "Count"));
-
-                for (int i = 1; i <= cnt; i++)
+                _LEDList = new List<Tuple<AdtronicInfo, string, int>>();
+                if (GlobalVariable.Instance.IsUseAdtronicLED || GlobalVariable.Instance.IsUsePCLED)
                 {
-                    string ip = Setting.INI.GetValue($"LED{i}", "IP");
-                    int port = int.Parse(Setting.INI.GetValue($"LED{i}", "Port"));
+                    int cnt = int.Parse(Setting.INI.GetValue("LED", "Count"));
 
-                    LEDList.Add(new Tuple<string, int>(ip, port));
+                    for (int i = 1; i <= cnt; i++)
+                    {
+                        string ip = Setting.INI.GetValue($"LED{i}", "IP");
+                        int port = int.Parse(Setting.INI.GetValue($"LED{i}", "Port"));
+                        AdtronicInfo adinfo = new AdtronicInfo(ip, port);
+
+                        _LEDList.Add(new Tuple<AdtronicInfo, string, int>(adinfo, ip, port));
+                    }
                 }
             }
 
-            return LEDList;
+
+            return _LEDList;
         }
 
-        public void SendLED_Basicboard(string ip, int port)
+        public void SendLED_Basicboard(AdtronicInfo client, string ip, int port)
         {
             bool IsSuccess = false;
 
@@ -1341,7 +1505,19 @@ namespace SCWProxy.Model
                     isblink_list.Add(isblink);
                 }
 
-                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                //Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                //    Adtronic.Room.Room_1,
+                //    text,
+                //    textcolor,
+                //    bgcolor,
+                //    fontfamily,
+                //    isblink_list,
+                //    Adtronic.EffectOpen.MoveLeft,
+                //    Adtronic.EffectClose.MoveLeft,
+                //    (Adtronic.EffectSpeed)effectspeed,
+                //    Adtronic.StayTime.Sec_3);
+
+                byte[] result = Adtronic.SendRoomToBytes(ip, port,
                     Adtronic.Room.Room_1,
                     text,
                     textcolor,
@@ -1353,7 +1529,8 @@ namespace SCWProxy.Model
                     (Adtronic.EffectSpeed)effectspeed,
                     Adtronic.StayTime.Sec_3);
 
-                IsSuccess = result.IsSuccess;
+                LogFile.WriteLog($"SendLED_Basicboard IP: {ip}, Port : {port}");
+                client.SendData(result);
             }
             else if (GlobalVariable.Instance.IsUsePCLED)
             {
@@ -1362,13 +1539,15 @@ namespace SCWProxy.Model
                 obj["led_mode"] = "0";
 
                 IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
+
+                LogFile.WriteLog($"SendLED_Basicboard IP: {ip}, Port : {port}, Result : {IsSuccess}");
             }
 
 
-            LogFile.WriteLog($"SendLED_Basicboard IP: {ip}, Port : {port}, Result : {IsSuccess}");
+            
         }
 
-        public void SendLED_CarStop(string ip, int port)
+        public void SendLED_CarStop(AdtronicInfo client, string ip, int port)
         {
             bool IsSuccess = false;
 
@@ -1400,19 +1579,19 @@ namespace SCWProxy.Model
                     isblink_list.Add(isblink);
                 }
 
-                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
-                    Adtronic.Room.Room_1,
-                    text,
-                    textcolor,
-                    bgcolor,
-                    fontfamily,
-                    isblink_list,
-                    Adtronic.EffectOpen.MoveLeft,
-                    Adtronic.EffectClose.MoveLeft,
-                    (Adtronic.EffectSpeed)effectspeed,
-                    Adtronic.StayTime.Sec_3);
+                //Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                //    Adtronic.Room.Room_1,
+                //    text,
+                //    textcolor,
+                //    bgcolor,
+                //    fontfamily,
+                //    isblink_list,
+                //    Adtronic.EffectOpen.MoveLeft,
+                //    Adtronic.EffectClose.MoveLeft,
+                //    (Adtronic.EffectSpeed)effectspeed,
+                //    Adtronic.StayTime.Sec_3);
 
-                IsSuccess = result.IsSuccess;
+                //IsSuccess = result.IsSuccess;
                 /*
                 Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
                     text,
@@ -1425,6 +1604,32 @@ namespace SCWProxy.Model
                     (Adtronic.EffectSpeed)effectspeed,
                     Adtronic.StayTime.Sec_3);
                 */
+
+                //byte[] result = Adtronic.SendRoomToBytes(ip, port,
+                //   Adtronic.Room.Room_1,
+                //   text,
+                //   textcolor,
+                //   bgcolor,
+                //   fontfamily,
+                //   isblink_list,
+                //   Adtronic.EffectOpen.MoveLeft,
+                //   Adtronic.EffectClose.MoveLeft,
+                //   (Adtronic.EffectSpeed)effectspeed,
+                //   Adtronic.StayTime.Sec_3);
+
+                byte[] result = Adtronic.SendEventOnToBytes(ip, port,
+                   text,
+                   textcolor,
+                   bgcolor,
+                   fontfamily,
+                   isblink_list,
+                   Adtronic.EffectOpen.MoveLeft,
+                   Adtronic.EffectClose.MoveLeft,
+                   (Adtronic.EffectSpeed)effectspeed,
+                   Adtronic.StayTime.Sec_3);
+
+                LogFile.WriteLog($"SendLED_CarStop IP: {ip}, Port : {port}");
+                client.SendData(result);
             }
             else if (GlobalVariable.Instance.IsUsePCLED)
             {
@@ -1433,13 +1638,14 @@ namespace SCWProxy.Model
                 obj["led_mode"] = "1";
 
                 IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
+                LogFile.WriteLog($"SendLED_CarStop IP: {ip}, Port : {port}, Result : {IsSuccess}");
             }
+
+
             
-            
-            LogFile.WriteLog($"SendLED_CarStop IP: {ip}, Port : {port}, Result : {IsSuccess}");
         }
 
-        public void SendLED_Remaining(string ip, int port)
+        public void SendLED_Remaining(AdtronicInfo client, string ip, int port)
         {
             bool IsSuccess = false;
 
@@ -1472,19 +1678,19 @@ namespace SCWProxy.Model
                     isblink_list.Add(isblink);
                 }
 
-                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
-                    Adtronic.Room.Room_1,
-                    text,
-                    textcolor,
-                    bgcolor,
-                    fontfamily,
-                    isblink_list,
-                    Adtronic.EffectOpen.MoveLeft,
-                    Adtronic.EffectClose.MoveLeft,
-                    (Adtronic.EffectSpeed)effectspeed,
-                    Adtronic.StayTime.Sec_3);
+                //Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                //    Adtronic.Room.Room_1,
+                //    text,
+                //    textcolor,
+                //    bgcolor,
+                //    fontfamily,
+                //    isblink_list,
+                //    Adtronic.EffectOpen.MoveLeft,
+                //    Adtronic.EffectClose.MoveLeft,
+                //    (Adtronic.EffectSpeed)effectspeed,
+                //    Adtronic.StayTime.Sec_3);
 
-                IsSuccess = result.IsSuccess;
+                //IsSuccess = result.IsSuccess;
 
                 //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
                 //    text,
@@ -1496,6 +1702,32 @@ namespace SCWProxy.Model
                 //    Adtronic.EffectClose.MoveLeft,
                 //    Adtronic.EffectSpeed.Speed_3,
                 //    Adtronic.StayTime.Sec_3);
+
+                //byte[] result = Adtronic.SendRoomToBytes(ip, port,
+                //   Adtronic.Room.Room_1,
+                //   text,
+                //   textcolor,
+                //   bgcolor,
+                //   fontfamily,
+                //   isblink_list,
+                //   Adtronic.EffectOpen.MoveLeft,
+                //   Adtronic.EffectClose.MoveLeft,
+                //   (Adtronic.EffectSpeed)effectspeed,
+                //   Adtronic.StayTime.Sec_3);
+
+                byte[] result = Adtronic.SendEventOnToBytes(ip, port,
+                  text,
+                  textcolor,
+                  bgcolor,
+                  fontfamily,
+                  isblink_list,
+                  Adtronic.EffectOpen.MoveLeft,
+                  Adtronic.EffectClose.MoveLeft,
+                  (Adtronic.EffectSpeed)effectspeed,
+                  Adtronic.StayTime.Sec_3);
+
+                LogFile.WriteLog($"SendLED_Remaining IP: {ip}, Port : {port}");
+                client.SendData(result);
             }
             else if (GlobalVariable.Instance.IsUsePCLED)
             {
@@ -1510,13 +1742,14 @@ namespace SCWProxy.Model
                 obj["image"] = Convert.ToBase64String(File.ReadAllBytes(@"Images\Remaining.png"));
 
                 IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
+                LogFile.WriteLog($"SendLED_Remaining IP: {ip}, Port : {port}, Result : {IsSuccess}");
             }
-            
 
-            LogFile.WriteLog($"SendLED_Remaining IP: {ip}, Port : {port}, Result : {IsSuccess}");
+
+            
         }
 
-        public void SendLED_Extend(string ip, int port)
+        public void SendLED_Extend(AdtronicInfo client, string ip, int port)
         {
             bool IsSuccess = false;
 
@@ -1547,19 +1780,19 @@ namespace SCWProxy.Model
                     isblink_list.Add(isblink);
                 }
 
-                Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
-                    Adtronic.Room.Room_1,
-                    text,
-                    textcolor,
-                    bgcolor,
-                    fontfamily,
-                    isblink_list,
-                    Adtronic.EffectOpen.MoveLeft,
-                    Adtronic.EffectClose.MoveLeft,
-                    (Adtronic.EffectSpeed)effectspeed,
-                    Adtronic.StayTime.Sec_3);
+                //Adtronic.LEDTcpAdtronic result = Adtronic.SendRoom(ip, port,
+                //    Adtronic.Room.Room_1,
+                //    text,
+                //    textcolor,
+                //    bgcolor,
+                //    fontfamily,
+                //    isblink_list,
+                //    Adtronic.EffectOpen.MoveLeft,
+                //    Adtronic.EffectClose.MoveLeft,
+                //    (Adtronic.EffectSpeed)effectspeed,
+                //    Adtronic.StayTime.Sec_3);
 
-                IsSuccess = result.IsSuccess;
+                //IsSuccess = result.IsSuccess;
 
                 //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOn(ip, port,
                 //    text,
@@ -1571,6 +1804,32 @@ namespace SCWProxy.Model
                 //    Adtronic.EffectClose.MoveLeft,
                 //    Adtronic.EffectSpeed.Speed_3,
                 //    Adtronic.StayTime.Sec_3);
+
+                //byte[] result = Adtronic.SendRoomToBytes(ip, port,
+                //   Adtronic.Room.Room_1,
+                //   text,
+                //   textcolor,
+                //   bgcolor,
+                //   fontfamily,
+                //   isblink_list,
+                //   Adtronic.EffectOpen.MoveLeft,
+                //   Adtronic.EffectClose.MoveLeft,
+                //   (Adtronic.EffectSpeed)effectspeed,
+                //   Adtronic.StayTime.Sec_3);
+
+                byte[] result = Adtronic.SendEventOnToBytes(ip, port,
+                   text,
+                   textcolor,
+                   bgcolor,
+                   fontfamily,
+                   isblink_list,
+                   Adtronic.EffectOpen.MoveLeft,
+                   Adtronic.EffectClose.MoveLeft,
+                   (Adtronic.EffectSpeed)effectspeed,
+                   Adtronic.StayTime.Sec_3);
+
+                LogFile.WriteLog($"SendLED_Extend IP: {ip}, Port : {port}");
+                client.SendData(result);
             }
             else if (GlobalVariable.Instance.IsUsePCLED)
             {
@@ -1585,20 +1844,27 @@ namespace SCWProxy.Model
                 obj["image"] = Convert.ToBase64String(File.ReadAllBytes(@"Images\Extend.png"));
 
                 IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
-            }
-            
 
-            LogFile.WriteLog($"SendLED_Extend IP: {ip}, Port : {port}, Result : {IsSuccess}");
+                LogFile.WriteLog($"SendLED_Extend IP: {ip}, Port : {port}, Result : {IsSuccess}");
+            }
+
+
+           
         }
 
-        public void SendLED_EventOff(string ip, int port)
+        public void SendLED_EventOff(AdtronicInfo client, string ip, int port)
         {
             bool IsSuccess = false;
 
             if (GlobalVariable.Instance.IsUseAdtronicLED)
             {
-                Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOff(ip, port);
-                IsSuccess = result.IsSuccess;
+                //Adtronic.LEDTcpAdtronic result = Adtronic.SendEventOff(ip, port);
+                //IsSuccess = result.IsSuccess;
+
+                byte[] result = Adtronic.SendEventOffToBytes(ip, port);
+
+                LogFile.WriteLog($"Send EventOff IP: {ip}, Port : {port}");
+                client.SendData(result);
             }
             else if (GlobalVariable.Instance.IsUsePCLED)
             {
@@ -1608,10 +1874,11 @@ namespace SCWProxy.Model
                 obj["mode"] = "2";
 
                 IsSuccess = WebClientRequest.RequestPost(ledUrl, obj).IsSuccess;
-            }
-            LogFile.WriteLog($"SendLED_EventOff IP: {ip}, Port : {port}, Result : {IsSuccess}");
-        }
 
+                LogFile.WriteLog($"SendLED_EventOff IP: {ip}, Port : {port}, Result : {IsSuccess}");
+            }
+
+        }
 
         #endregion
     }
