@@ -180,32 +180,38 @@ namespace SCWSvr.Model
             string base64Str = string.Empty;
             string textData = string.Empty;
 
-            using (MySqlConnection connection = new MySqlConnection(GlobalVariable.Instance().DBInfo.GetConnectString()))
+            if (IctSkUtils.SendPing(IP) == true)
             {
-                try
+                using (MySqlConnection connection = new MySqlConnection(GlobalVariable.Instance().DBInfo.GetConnectString()))
                 {
-                    connection.Open();
-                    string query = $"INSERT INTO tb_device_status_cur (site_id, device_id, con_time, img_data, text_data, data_time) " +
-                                    $"VALUES (@site_id, @device_id, @con_time, @img_data, @text_data, @data_time) " +
-                                    $"ON DUPLICATE KEY UPDATE con_time = VALUES(con_time)";
-
-                    // SQL 쿼리를 실행할 커맨드 생성
-                    using (MySqlCommand command = new MySqlCommand(query, connection))
+                    try
                     {
-                        command.Parameters.AddWithValue("@site_id", siteId);
-                        command.Parameters.AddWithValue("@device_id", deviceId);
-                        command.Parameters.AddWithValue("@con_time", curTime);
-                        command.Parameters.AddWithValue("@img_data", base64Str);
-                        command.Parameters.AddWithValue("@text_data", textData);
-                        command.Parameters.AddWithValue("@data_time", curTime);
-                        command.ExecuteNonQuery();
+                        connection.Open();
+                        string query = $"INSERT INTO tb_device_status_cur (site_id, device_id, con_time, img_data, text_data, data_time) " +
+                                        $"VALUES (@site_id, @device_id, @con_time, @img_data, @text_data, @data_time) " +
+                                        $"ON DUPLICATE KEY UPDATE con_time = VALUES(con_time)";
+
+                        // SQL 쿼리를 실행할 커맨드 생성
+                        using (MySqlCommand command = new MySqlCommand(query, connection))
+                        {
+                            command.Parameters.AddWithValue("@site_id", siteId);
+                            command.Parameters.AddWithValue("@device_id", deviceId);
+                            command.Parameters.AddWithValue("@con_time", curTime);
+                            command.Parameters.AddWithValue("@img_data", base64Str);
+                            command.Parameters.AddWithValue("@text_data", textData);
+                            command.Parameters.AddWithValue("@data_time", curTime);
+                            command.ExecuteNonQuery();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        LogFile.WriteLog(ex.Message);
+                        return;
                     }
                 }
-                catch (Exception ex)
-                {
-                    LogFile.WriteLog(ex.Message);
-                    return;
-                }
+            } else
+            {
+                // 데이터 저장 X
             }
         }
 
