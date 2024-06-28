@@ -293,7 +293,13 @@ namespace SCWSvr.Model
 
             for (int DetectCount = 0; DetectCount <= DetectProcNum; DetectCount++)
             {
-                
+                // 중간 신호 확인
+                if (SigColor == SignalColor.Signal_Red)
+                {
+                    DetectInfoReset();
+                    return;
+                }
+
                 if (DetectCount == 0)
                 {
                     LogFile.WriteLog($"초기 기다림 설정에 의해서 { DetectInitSleep / 1000}초 대기 합니다.");
@@ -1393,7 +1399,13 @@ namespace SCWSvr.Model
         //==============================================================================
         #region [ Detect Func ]
         public async Task DetectFunc(int nDetectCount)
-        {            
+        {
+            // 중간 신호 확인
+            if (SigColor == SignalColor.Signal_Red)
+            {
+                DetectInfoReset();
+                return;
+            }
 
             OperMsg = $"{nDetectCount}차 단속을 시작 합니다. [사진 캡처]";
             LogFile.WriteLog($"{SiteID} " + OperMsg);
