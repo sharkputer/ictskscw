@@ -124,6 +124,20 @@ namespace SCWProxy.Model
             return obj.ToString(Newtonsoft.Json.Formatting.Indented);
         }
 
+        public String MakeSignalData(SignalColor color, string site_id)
+        {
+            JObject obj = new JObject();
+
+            obj["user_id"] = GlobalVariable.Instance.UserID;
+            obj["auth_token"] = GlobalVariable.Instance.AuthToken;
+
+            obj["site_id"] = site_id;
+            obj["color"] = ((int)color).ToString();
+            obj["time"] = DateTime.Now.ToString("yyyyMMddHHmmss");
+
+            return obj.ToString(Newtonsoft.Json.Formatting.Indented);
+        }
+
         public String MakeSignalData(SignalColor color, bool isflash, bool isextend, int remainingtime)
         {
             JObject obj = new JObject();
@@ -307,6 +321,8 @@ namespace SCWProxy.Model
                         Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
                     });
 
+                    await Task.Delay(10);
+
                     GetLEDList().ForEach((e) =>
                     {
                         Task.Run(() => SendLED_Basicboard(e.Item1, e.Item2));
@@ -327,6 +343,8 @@ namespace SCWProxy.Model
                     {
                         Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
                     });
+
+                    await Task.Delay(10);
 
                     GetLEDList().ForEach((e) =>
                     {
@@ -350,6 +368,8 @@ namespace SCWProxy.Model
                             Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
                         });
 
+                        await Task.Delay(10);
+
                         GetLEDList().ForEach((e) =>
                         {
                             Task.Run(() => SendLED_Extend(e.Item1, e.Item2));
@@ -364,19 +384,27 @@ namespace SCWProxy.Model
                 }
                 else
                 {
-                    if (IsNeedSendLedRemain)
+                    if ((GlobalVariable.Instance.LEDRemainTime >= 0) &&
+                       (GlobalVariable.Instance.LEDRemainTime >= remainingtime) &&
+                       // 잔여표시기가 표출되기 전에는 신호제어기에서 0초를 주기 때문에 아래 조건문 추가
+                       !(remainingtime == 0 && !isflash))
                     {
-                        GetLEDList().ForEach((e) =>
+                        if (IsNeedSendLedRemain)
                         {
-                            Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
-                        });
+                            GetLEDList().ForEach((e) =>
+                            {
+                                Task.Run(() => SendLED_EventOff(e.Item1, e.Item2));
+                            });
 
-                        GetLEDList().ForEach((e) =>
-                        {
-                            Task.Run(() => SendLED_Remaining(e.Item1, e.Item2));
-                        });
+                            await Task.Delay(10);
 
-                        IsNeedSendLedRemain = false;
+                            GetLEDList().ForEach((e) =>
+                            {
+                                Task.Run(() => SendLED_Remaining(e.Item1, e.Item2));
+                            });
+
+                            IsNeedSendLedRemain = false;
+                        }
                     }
 
                     IsExtend = "X";
@@ -387,9 +415,17 @@ namespace SCWProxy.Model
 
             if (SigColor != color && IsSendScw)
             {
-                // SCWSrv에 데이터 전달
-                String data = MakeSignalData(color);
-                Task.Run(() => SendSCWSrv(data));
+                string[] sites = SiteID.Split(',');
+
+
+                foreach (string siteid in sites)
+                {
+                    // SCWSrv에 데이터 전달
+                    String data = MakeSignalData(color, siteid);
+                    Task.Run(() => SendSCWSrv(data));
+                }
+
+                
             }
 
             LogFile.WriteLog($"SiteID : {SiteID}, SigColor : {(color == SignalColor.Signal_Red ? "Red" : "Green")}, RemainingTime : {RemainingTime}, IsFlash : {IsFlash}, IsExtend : {IsExtend}", "Sock_OnReceive");
