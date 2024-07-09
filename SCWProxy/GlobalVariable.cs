@@ -281,12 +281,14 @@ namespace SCWProxy
         {
             //Console.WriteLine("KeyDown: \t{0}", e.KeyCode);
 
-                if (e.KeyCode == Keys.Tab)
+            if (e.KeyCode == Keys.Tab ||
+                e.KeyCode == Keys.B)
             {
                 IsExtendManualModeActivate = !IsExtendManualModeActivate;
                 LogFile.WriteLog($"[수동연장모드] 현재 활성화 상태 : {IsExtendManualModeActivate}");
             }
-            else if (e.KeyCode == Keys.Up)
+            else if (e.KeyCode == Keys.Up ||
+                e.KeyCode == Keys.PageUp)
             {
                 if (IsExtendManualModeActivate)
                 {
@@ -294,7 +296,8 @@ namespace SCWProxy
                     LogFile.WriteLog($"[수동연장모드] 연장 상태 : {IsExtendManualModeActivate}");
                 }
             }
-            else if (e.KeyCode == Keys.Down)
+            else if (e.KeyCode == Keys.Down ||
+                e.KeyCode == Keys.Next)
             {
                 if (IsExtendManualModeActivate)
                 {
