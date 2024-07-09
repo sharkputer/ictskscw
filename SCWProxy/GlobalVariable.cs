@@ -1,4 +1,5 @@
-﻿using IctSkCommon;
+﻿using Gma.System.MouseKeyHook;
+using IctSkCommon;
 using IctSkCommon.Utils;
 using MySql.Data.MySqlClient;
 using Newtonsoft.Json;
@@ -16,6 +17,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace SCWProxy
 {
@@ -170,6 +172,10 @@ namespace SCWProxy
 
         public bool IsUseCudo { get; set; } = false;
 
+        private IKeyboardMouseEvents m_GlobalHook { get; set; } = null;
+        public bool IsUseRemote { get; set; } = false;
+        public bool IsExtendManualModeActivate { get; set; } = false;
+        public bool IsExtendManual { get; set; } = false;
         public MainWindow MainWin { set; get; }
 
         #endregion
@@ -253,7 +259,67 @@ namespace SCWProxy
 
             #endregion
 
+
+            IsUseRemote = bool.Parse((AppConfiguration.GetAppConfig("IsUseRemote") == null ? "False" : AppConfiguration.GetAppConfig("IsUseRemote")));
+            if (IsUseRemote)
+            {
+                InitRemote();
+            }
         }
+
+        #region [ Remote ]
+
+        public void InitRemote()
+        {
+            m_GlobalHook = Hook.GlobalEvents();
+
+            m_GlobalHook.KeyPress += GlobalHookKeyPress;
+            m_GlobalHook.KeyDown += M_GlobalHook_KeyDown;
+        }
+
+        private void M_GlobalHook_KeyDown(object sender, KeyEventArgs e)
+        {
+            //Console.WriteLine("KeyDown: \t{0}", e.KeyCode);
+
+                if (e.KeyCode == Keys.Tab)
+            {
+                IsExtendManualModeActivate = !IsExtendManualModeActivate;
+                LogFile.WriteLog($"[수동연장모드] 현재 활성화 상태 : {IsExtendManualModeActivate}");
+            }
+            else if (e.KeyCode == Keys.Up)
+            {
+                if (IsExtendManualModeActivate)
+                {
+                    IsExtendManual = true;
+                    LogFile.WriteLog($"[수동연장모드] 연장 상태 : {IsExtendManualModeActivate}");
+                }
+            }
+            else if (e.KeyCode == Keys.Down)
+            {
+                if (IsExtendManualModeActivate)
+                {
+                    IsExtendManual = false;
+                    LogFile.WriteLog($"[수동연장모드] 연장 상태 : {IsExtendManualModeActivate}");
+                }
+            }
+        }
+
+        public void DeinitRemote()
+        {
+            if (m_GlobalHook != null)
+            {
+                m_GlobalHook.KeyPress -= GlobalHookKeyPress;
+
+                m_GlobalHook.Dispose();
+            }
+        }
+
+        private void GlobalHookKeyPress(object sender, KeyPressEventArgs e)
+        {
+            Console.WriteLine("KeyPress: \t{0}", e.KeyChar);
+        }
+
+        #endregion [ Remote ]
 
         public void ResetLocalSite(string ip, int port)
         {
