@@ -699,7 +699,7 @@ namespace SCWProxy.Model
                     pos = BytePatternSearch(RecvData, new byte[2] { 0x7E, 0x7E }); // 0x7E -> 0x7E
 
                     //if (pos != -1 && (pos + 10) <= RecvData.Length)
-                    if ((pos != -1) && ((pos + 11) <= RecvData.Length))
+                    if ((pos != -1) && ((pos + 10) <= RecvData.Length))
                         {
                         byte[] RealData = new byte[11];
                         //byte[] RealData = new byte[10];
