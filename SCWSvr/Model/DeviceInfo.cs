@@ -177,8 +177,6 @@ namespace SCWSvr.Model
             string siteId = SiteID;
             int deviceId = DBIdx;
             string curTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-            string base64Str = string.Empty;
-            string textData = string.Empty;
 
             if (IctSkUtils.SendPing(IP) == true)
             {
@@ -187,21 +185,11 @@ namespace SCWSvr.Model
                     try
                     {
                         connection.Open();
-                        string query = $"INSERT INTO tb_device_status_cur (site_id, device_id, con_time, img_data, text_data, data_time) " +
-                                        $"VALUES (@site_id, @device_id, @con_time, @img_data, @text_data, @data_time) " +
+                        string query = $"INSERT INTO tb_device_status_cur (site_id, device_id, con_time) " +
+                                        $"VALUES ('{siteId}', {deviceId}, '{curTime}') " +
                                         $"ON DUPLICATE KEY UPDATE con_time = VALUES(con_time)";
 
-                        // SQL 쿼리를 실행할 커맨드 생성
-                        using (MySqlCommand command = new MySqlCommand(query, connection))
-                        {
-                            command.Parameters.AddWithValue("@site_id", siteId);
-                            command.Parameters.AddWithValue("@device_id", deviceId);
-                            command.Parameters.AddWithValue("@con_time", curTime);
-                            command.Parameters.AddWithValue("@img_data", base64Str);
-                            command.Parameters.AddWithValue("@text_data", textData);
-                            command.Parameters.AddWithValue("@data_time", curTime);
-                            command.ExecuteNonQuery();
-                        }
+                        GlobalVariable.Instance().ExecuteQuery(query);
                     }
                     catch (Exception ex)
                     {
