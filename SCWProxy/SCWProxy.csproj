@@ -325,7 +325,7 @@
       <Project>{5590ff79-4b5b-4805-bd3c-5fa1cf784efb}</Project>
       <Name>IctSkCommon</Name>
     </ProjectReference>
-    <ProjectReference Include="..\..\j-tems\IctSkNet\IctSkNet.csproj">
+    <ProjectReference Include="..\IctSkNet\IctSkNet.csproj">
       <Project>{09ca7504-be0b-4770-aa94-1fb9c1969642}</Project>
       <Name>IctSkNet</Name>
     </ProjectReference>
