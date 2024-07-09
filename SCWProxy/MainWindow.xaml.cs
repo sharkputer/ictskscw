@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using Telerik.Windows.Controls;
 
 namespace SCWProxy
@@ -24,6 +25,7 @@ namespace SCWProxy
     {
 
         MainWindowVM Model = new MainWindowVM();
+        DispatcherTimer CheckTimer = null;
 
         public MainWindow()
         {
@@ -40,6 +42,27 @@ namespace SCWProxy
             this.DataContext = Model;
 
             GlobalVariable.Instance.MainWin = this;
+
+            CheckTimer = new DispatcherTimer();
+            CheckTimer.Tick += CheckTimer_Tick;
+            CheckTimer.Interval = TimeSpan.FromSeconds(1);
+            CheckTimer.Start();
+        }
+
+        private void CheckTimer_Tick(object sender, EventArgs e)
+        {
+            CheckTimer.Stop();
+
+            if (GlobalVariable.Instance.IsUseExtend && GlobalVariable.Instance.IsExtendManualModeActivate)
+            {
+                Model.TitleName = $"신호제어기 연동 모듈 (V{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major}.{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Minor})";
+            }
+            else if (GlobalVariable.Instance.IsUseExtend && !GlobalVariable.Instance.IsExtendManualModeActivate)
+            {
+                Model.TitleName = $"신호제어기 연동 모듈 (v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major}.{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Minor})";
+            }
+
+            CheckTimer.Start();
         }
 
         private void InitFont()

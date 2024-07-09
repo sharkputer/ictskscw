@@ -415,8 +415,13 @@ namespace SCWProxy.ViewModel
 
                 SiteInfo site = GlobalVariable.Instance.Sites[0];
 
-                site.extend_selection = TimeExtend == "1" ? 1 : 0;
-                site.extend_time = int.Parse(Time);
+                if (!GlobalVariable.Instance.IsExtendManualModeActivate)
+                {
+                    site.extend_selection = TimeExtend == "1" ? 1 : 0;
+                    site.extend_time = int.Parse(Time);
+                }
+
+
             }
             catch(Exception ex)
             {

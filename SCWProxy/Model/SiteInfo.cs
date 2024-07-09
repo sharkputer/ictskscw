@@ -791,15 +791,35 @@ namespace SCWProxy.Model
                     }
                     else
                     {
-                        LogFile.WriteLog($"신호연장 - {extend_selection}"); // 신호연장 확인
-                        if (extend_selection == 0)
+                        if (!GlobalVariable.Instance.IsExtendManualModeActivate)
                         {
-                            Send_Data[5] = 0x00;
+                            LogFile.WriteLog($"신호연장 - {extend_selection}"); // 신호연장 확인
+                            if (extend_selection == 0)
+                            {
+                                Send_Data[5] = 0x00;
+                            }
+                            else if (extend_selection == 1)
+                            {
+                                Send_Data[5] = 0x10;
+                            }
                         }
-                        else if (extend_selection == 1)
+                        else
                         {
-                            Send_Data[5] = 0x10;
+                            extend_selection = GlobalVariable.Instance.IsExtendManual ? 0 : 1;
+                            extend_time = extend_selection == 1 ? 3 : 0;
+
+                            LogFile.WriteLog($"신호연장 - {extend_selection}"); // 신호연장 확인
+                            if (extend_selection == 0)
+                            {
+                                Send_Data[5] = 0x00;
+                            }
+                            else if (extend_selection == 1)
+                            {
+                                Send_Data[5] = 0x10;
+                            }
                         }
+
+
                     }
 
 
